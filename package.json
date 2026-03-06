@@ -1,0 +1,41 @@
+{
+  "name": "wele-whatsapp-automation",
+  "version": "1.0.0",
+  "description": "WeLe EdTech WhatsApp Automation + CRM + Scheduler System",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/scripts/seed.js",
+    "migrate": "node src/scripts/migrate.js",
+    "test": "node --test src/tests/"
+  },
+  "keywords": [
+    "whatsapp",
+    "crm",
+    "edtech",
+    "automation"
+  ],
+  "author": "WeLe EdTech",
+  "license": "ISC",
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@zilliz/milvus2-sdk-node": "^2.6.10",
+    "axios": "^1.13.6",
+    "cors": "^2.8.6",
+    "csv-parse": "^6.1.0",
+    "dotenv": "^17.3.1",
+    "exceljs": "^4.4.0",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.2.1",
+    "form-data": "^4.0.5",
+    "helmet": "^8.1.0",
+    "mongoose": "^9.2.3",
+    "multer": "^2.1.0",
+    "node-cron": "^4.2.1",
+    "openai": "^6.25.0",
+    "uuid": "^13.0.0",
+    "winston": "^3.19.0"
+  }
+}

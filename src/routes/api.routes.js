@@ -1,0 +1,625 @@
+// ============================================
+// WeLe EdTech - API Routes (CRM & Admin)
+// ============================================
+import { Router } from 'express';
+import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import Lead from '../models/Lead.js';
+import Campaign from '../models/Campaign.js';
+import Conversation from '../models/Conversation.js';
+import AnalyticsEvent from '../models/AnalyticsEvent.js';
+import crmEngine from '../services/crm.engine.js';
+import campaignEngine from '../services/campaign.engine.js';
+import schedulerEngine from '../services/scheduler.engine.js';
+import whatsappService from '../services/whatsapp.service.js';
+import logger from '../utils/logger.js';
+import { parse as parseCsv } from 'csv-parse/sync';
+import ExcelJS from 'exceljs';
+
+// ─── Templates Definition for Bulk Send ───────────────
+export const TEMPLATES = [
+    {
+        id: '1',
+        name: 'hello_world',
+        language: 'en',
+        variables: []
+    }
+];
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const router = Router();
+
+// Multer: store files in memory (no disk), max 30MB
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024 } });
+
+// Helper: get WhatsApp media type from MIME
+function getMediaType(mimeType) {
+    if (mimeType.startsWith('image/')) return 'image';
+    if (mimeType.startsWith('video/')) return 'video';
+    if (mimeType.startsWith('audio/')) return 'audio';
+    return 'document';
+}
+
+// Helper: remap MIME types unsupported by Meta to supported equivalents
+// Chrome records audio as audio/webm;codecs=opus — Meta doesn't accept webm,
+// but the OPUS stream inside is identical to ogg/opus which Meta DOES accept.
+function remapMimeForMeta(mimeType, filename) {
+    if (mimeType.startsWith('audio/webm')) {
+        return {
+            mimeType: 'audio/ogg',
+            filename: filename.replace(/\.webm$/i, '.ogg').replace(/\.weba$/i, '.ogg') || 'voice.ogg',
+        };
+    }
+    return { mimeType, filename };
+}
+
+// ─── Health Check ───────────────────────────────────
+router.get('/health', (req, res) => {
+    res.json({ status: 'ok', service: 'WeLe WhatsApp Automation', uptime: process.uptime() });
+});
+
+// ─── Dashboard Stats ────────────────────────────────
+router.get('/dashboard', async (req, res) => {
+    try {
+        const stats = await crmEngine.getDashboardStats();
+        res.json({ success: true, data: stats });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// ═════════════════════════════════════════════════════
+// LEADS
+// ═════════════════════════════════════════════════════
+router.get('/leads', async (req, res) => {
+    try {
+        const { tag, segment, page = 1, limit = 20 } = req.query;
+        const filter = {};
+        if (tag) filter.lead_tag = tag;
+        if (segment) filter.segment = segment;
+        const leads = await Lead.find(filter)
+            .sort({ lead_score: -1, updatedAt: -1 })
+            .skip((page - 1) * limit).limit(parseInt(limit));
+        const total = await Lead.countDocuments(filter);
+        res.json({ success: true, data: leads, total, page: parseInt(page), pages: Math.ceil(total / limit) });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.get('/leads/:phone', async (req, res) => {
+    try {
+        const lead = await Lead.findOne({ phone_number: req.params.phone });
+        if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
+        const conversations = await Conversation.find({ phone_number: req.params.phone }).sort({ createdAt: -1 }).limit(5);
+        res.json({ success: true, data: { lead, conversations } });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.put('/leads/:phone', async (req, res) => {
+    try {
+        const lead = await Lead.findOneAndUpdate({ phone_number: req.params.phone }, req.body, { new: true });
+        res.json({ success: true, data: lead });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.get('/leads/hot/all', async (req, res) => {
+    try {
+        const leads = await crmEngine.getHotLeads();
+        res.json({ success: true, data: leads });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// ═════════════════════════════════════════════════════
+// TEMPLATES
+// ═════════════════════════════════════════════════════
+router.get('/templates', async (req, res) => {
+    try {
+        // Force refresh cache if ?refresh=1 is passed
+        if (req.query.refresh === '1') {
+            whatsappService._templateCache = null;
+            whatsappService._templateCacheTime = 0;
+        }
+        const templates = await whatsappService.getTemplates();
+        res.json({ success: true, data: templates });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// ═════════════════════════════════════════════════════
+// CAMPAIGNS — Static routes MUST be before /:id routes
+// ═════════════════════════════════════════════════════
+router.get('/campaigns', async (req, res) => {
+    try {
+        const campaigns = await campaignEngine.listCampaigns(req.query.status || null);
+        res.json({ success: true, data: campaigns });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.post('/campaigns', async (req, res) => {
+    try {
+        const campaign = await campaignEngine.createCampaign(req.body);
+        res.status(201).json({ success: true, data: campaign });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// ⚠️ MUST be before /campaigns/:id routes or Express reads 'bulk-upload' as :id
+router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) => {
+    try {
+        const { template_name } = req.body;
+        const file = req.file;
+
+        if (!file || !template_name) return res.status(400).json({ success: false, error: 'CSV file and template_name are required' });
+
+        const allTemplates = await whatsappService.getTemplates();
+        const templateInfo = allTemplates.find(t => t.name === template_name);
+        if (!templateInfo) return res.status(400).json({ success: false, error: `Template '${template_name}' not found or not approved in Meta` });
+
+        // Parse CSV
+        const records = parseCsv(file.buffer, { columns: true, skip_empty_lines: true });
+
+        logger.info(`Bulk upload triggered! CSV rows parsed: ${records.length}`, { template_name });
+
+        if (records.length === 0) return res.status(400).json({ success: false, error: 'Empty CSV file' });
+
+        const firstRowKeys = Object.keys(records[0]).map(k => k.trim());
+        if (!firstRowKeys.includes('phone_number')) return res.status(400).json({ success: false, error: 'Missing phone_number column' });
+
+        for (const v of templateInfo.variables) {
+            if (!firstRowKeys.includes(v)) return res.status(400).json({ success: false, error: `Missing required column from CSV header: ${v}` });
+        }
+
+        // Create campaign record
+        const campaign = await Campaign.create({
+            name: `CSV Bulk: ${template_name} - ${new Date().toISOString()}`,
+            template_name,
+            template_language: templateInfo.language,
+            segment: 'custom',
+            status: 'sending',
+            total_recipients: records.length,
+            target_phones: records.map(r => String(r['phone_number']).trim()),
+            created_by: 'admin',
+        });
+
+        const promises = records.map(async (row) => {
+            const phone = String(row['phone_number']).trim();
+            const name = String(row['name'] || row['User name'] || row['username'] || 'Unknown');
+
+            // Build components array — header (if image template) then body
+            const components = [];
+
+            if (templateInfo.headerFormat === 'IMAGE') {
+                const imageUrl = String(row['image_url'] || '').trim();
+                if (imageUrl) {
+                    components.push({
+                        type: 'header',
+                        parameters: [{ type: 'image', image: { link: imageUrl } }]
+                    });
+                }
+            }
+
+            if (templateInfo.variables.length > 0) {
+                components.push({
+                    type: 'body',
+                    parameters: templateInfo.variables.map(v => ({ type: 'text', text: String(row[v] || '') }))
+                });
+            }
+
+            let messageId = null;
+            let deliveryStatus = 'failed';
+
+            try {
+                const result = await whatsappService.sendTemplate(phone, template_name, templateInfo.language, components);
+                messageId = result?.messages?.[0]?.id || null;
+                deliveryStatus = 'sent';
+
+                // ── Save to Conversation so it shows in Inbox ──
+                try {
+                    let conversation = await Conversation.findOne({ phone_number: phone }).sort({ createdAt: -1 });
+                    if (!conversation) {
+                        conversation = await Conversation.create({
+                            phone_number: phone,
+                            session_id: `${phone}_${Date.now()}`,
+                            status: 'active',
+                        });
+                    }
+                    conversation.messages.push({
+                        role: 'assistant',
+                        content: `[Bulk Template: ${template_name}]`,
+                        timestamp: new Date(),
+                        message_type: 'template',
+                        message_id: messageId,
+                        delivery_status: 'sent',
+                        metadata: {
+                            manual: true,
+                            sent_by: 'bulk',
+                            template_name,
+                            campaign_id: campaign._id,
+                        },
+                    });
+                    conversation.last_message_at = new Date();
+                    await conversation.save();
+                } catch (saveErr) {
+                    logger.warn(`Could not save bulk message to inbox for ${phone}`, { error: saveErr.message });
+                }
+
+            } catch (err) {
+                logger.error(`CSV Bulk failed for ${phone}`, { error: err.response?.data || err.message });
+            }
+
+            return { phone_number: phone, name, status: deliveryStatus, message_id: messageId };
+        });
+
+        const recipientResults = await Promise.all(promises);
+
+        const successes = recipientResults.filter(r => r.status === 'sent').length;
+        const failures = recipientResults.filter(r => r.status === 'failed').length;
+
+        campaign.delivered = successes;
+        campaign.failed = failures;
+        campaign.status = 'sent';
+        campaign.recipients = recipientResults;
+        await campaign.save();
+
+        // Generate Excel report
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Dispatch Report');
+        worksheet.columns = [
+            { header: 'Date', key: 'date', width: 12 },
+            { header: 'Time (IST)', key: 'time', width: 15 },
+            { header: 'User Name', key: 'name', width: 20 },
+            { header: 'Phone Number', key: 'phone', width: 15 },
+            { header: 'Status', key: 'status', width: 12 },
+        ];
+
+        const now = new Date();
+        const optionsDate = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' };
+        const optionsTime = { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+        const formattedDate = new Intl.DateTimeFormat('en-IN', optionsDate).format(now);
+        const formattedTime = new Intl.DateTimeFormat('en-IN', optionsTime).format(now);
+
+        recipientResults.forEach(r => {
+            worksheet.addRow({
+                date: formattedDate,
+                time: formattedTime,
+                name: r.name,
+                phone: r.phone_number,
+                status: r.status === 'sent' ? 'Sent' : 'Failed'
+            });
+        });
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="dispatch_report_${template_name}.xlsx"`);
+        res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+
+        await workbook.xlsx.write(res);
+        res.end();
+    } catch (err) {
+        logger.error('Bulk upload route error', { error: err.message });
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.post('/campaigns/:id/execute', async (req, res) => {
+    try {
+        const result = await campaignEngine.executeCampaign(req.params.id);
+        res.json({ success: true, data: result });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.post('/campaigns/:id/schedule', async (req, res) => {
+    try {
+        const { scheduled_at } = req.body;
+        const result = await campaignEngine.scheduleCampaign(req.params.id, new Date(scheduled_at));
+        res.json({ success: true, data: result });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.get('/campaigns/:id/analytics', async (req, res) => {
+    try {
+        const data = await campaignEngine.getCampaignAnalytics(req.params.id);
+        res.json({ success: true, data });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.get('/campaigns/:id/delivery-report', async (req, res) => {
+    try {
+        const campaign = await Campaign.findById(req.params.id);
+        if (!campaign) return res.status(404).json({ success: false, error: 'Campaign not found' });
+
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Delivery Report');
+        worksheet.columns = [
+            { header: 'Date', key: 'date', width: 12 },
+            { header: 'Time (IST)', key: 'time', width: 15 },
+            { header: 'User Name', key: 'name', width: 20 },
+            { header: 'Phone Number', key: 'phone', width: 15 },
+            { header: 'Status', key: 'status', width: 15 },
+        ];
+
+        const now = new Date();
+        const optionsDate = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' };
+        const optionsTime = { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+        const formattedDate = new Intl.DateTimeFormat('en-IN', optionsDate).format(now);
+        const formattedTime = new Intl.DateTimeFormat('en-IN', optionsTime).format(now);
+
+        // Handle older campaigns that used target_phones without detailed recipient arrays
+        const reportingData = (campaign.recipients && campaign.recipients.length > 0) 
+            ? campaign.recipients 
+            : (campaign.target_phones || []).map(phone => ({
+                phone_number: phone,
+                name: 'Unknown (Old Schema)',
+                status: 'sent'
+            }));
+
+        if (reportingData.length === 0) {
+            worksheet.addRow({ date: formattedDate, time: formattedTime, name: 'No Recipient Data Found', phone: '-', status: '-' });
+        } else {
+            reportingData.forEach(r => {
+                let statusLabel = 'Not Delivered';
+                if (r.status === 'sent' || r.status === 'delivered' || r.status === 'read') {
+                    statusLabel = 'Delivered';
+                }
+
+                worksheet.addRow({
+                    date: formattedDate,
+                    time: formattedTime,
+                    name: r.name,
+                    phone: r.phone_number,
+                    status: statusLabel
+                });
+            });
+        }
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="delivery_report_${campaign.template_name}.xlsx"`);
+        res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+
+        await workbook.xlsx.write(res);
+        res.end();
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// ═════════════════════════════════════════════════════
+// SCHEDULER
+// ═════════════════════════════════════════════════════
+router.post('/scheduler/masterclass', async (req, res) => {
+    try {
+        const { phone_number, masterclass_name, masterclass_time } = req.body;
+        const events = await schedulerEngine.scheduleMasterclassReminders(
+            phone_number, masterclass_name, new Date(masterclass_time)
+        );
+        res.json({ success: true, data: events });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.post('/scheduler/follow-up', async (req, res) => {
+    try {
+        const { phone_number, reason, delay_hours } = req.body;
+        await schedulerEngine.scheduleFollowUp(phone_number, reason || 'general', delay_hours || 24);
+        res.json({ success: true, message: 'Follow-up scheduled' });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// ═════════════════════════════════════════════════════
+// SEND DIRECT MESSAGE
+// ═════════════════════════════════════════════════════
+router.post('/send-message', async (req, res) => {
+    try {
+        const { phone_number, message, template_name, language, components } = req.body;
+        let result;
+        if (template_name) {
+            // Pass language and components (variable values) if provided
+            result = await whatsappService.sendTemplate(
+                phone_number,
+                template_name,
+                language || 'en',
+                components || []
+            );
+        } else {
+            result = await whatsappService.sendText(phone_number, message);
+        }
+
+        // Save to conversation so it shows in the UI
+        let conversation = await Conversation.findOne({ phone_number }).sort({ createdAt: -1 });
+        if (!conversation) {
+            conversation = await Conversation.create({
+                phone_number,
+                session_id: `${phone_number}_${Date.now()}`,
+                status: 'active'
+            });
+        }
+        const waMessageId = result?.messages?.[0]?.id || null;
+        conversation.messages.push({
+            role: 'assistant',
+            content: template_name ? `[Template sent: ${template_name}]` : message,
+            timestamp: new Date(),
+            message_type: template_name ? 'template' : 'text',
+            message_id: waMessageId,
+            delivery_status: 'sent',
+            metadata: { manual: true, sent_by: 'agent', template_name }
+        });
+        conversation.last_message_at = new Date();
+        await conversation.save();
+        res.json({ success: true, data: result });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// ═════════════════════════════════════════════════════
+// ANALYTICS
+// ═════════════════════════════════════════════════════
+router.get('/analytics/summary', async (req, res) => {
+    try {
+        const { days = 7 } = req.query;
+        const since = new Date(); since.setDate(since.getDate() - parseInt(days));
+        const [events, conversionRate, avgResponseTime] = await Promise.all([
+            AnalyticsEvent.aggregate([
+                { $match: { timestamp: { $gte: since } } },
+                { $group: { _id: '$event_type', count: { $sum: 1 } } },
+            ]),
+            crmEngine.getDashboardStats(),
+            AnalyticsEvent.aggregate([
+                { $match: { event_type: { $in: ['message_received', 'message_sent'] }, timestamp: { $gte: since } } },
+                { $group: { _id: null, count: { $sum: 1 } } },
+            ]),
+        ]);
+        res.json({
+            success: true,
+            data: {
+                period: `${days} days`,
+                events: events.reduce((acc, e) => ({ ...acc, [e._id]: e.count }), {}),
+                dashboard: conversionRate,
+                totalInteractions: avgResponseTime[0]?.count || 0,
+            },
+        });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// ═════════════════════════════════════════════════════
+// INBOX (Chat UI backend)
+// ═════════════════════════════════════════════════════
+// GET /api/inbox — list all conversations (latest message per contact)
+router.get('/inbox', async (req, res) => {
+    try {
+        const conversations = await Conversation.find({})
+            .sort({ last_message_at: -1 })
+            .limit(100)
+            .lean();
+
+        const inbox = conversations.map(c => ({
+            phone_number: c.phone_number,
+            session_id: c.session_id,
+            status: c.status,
+            last_message_at: c.last_message_at,
+            message_count: c.messages.length,
+            last_message: c.messages.length > 0 ? c.messages[c.messages.length - 1] : null,
+        }));
+
+        res.json({ success: true, data: inbox });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// GET /api/inbox/:phone — get full message history for a number
+router.get('/inbox/:phone', async (req, res) => {
+    try {
+        const conversations = await Conversation.find({ phone_number: req.params.phone })
+            .sort({ createdAt: -1 })
+            .limit(10)
+            .lean();
+
+        // Flatten all messages across sessions, sorted by time
+        const allMessages = conversations
+            .flatMap(c => c.messages.map(m => ({ ...m, session_id: c.session_id })))
+            .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+        const lead = await Lead.findOne({ phone_number: req.params.phone }).lean();
+
+        res.json({ success: true, data: { messages: allMessages, lead } });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// POST /api/inbox/reply — send a manual reply from the inbox
+router.post('/inbox/reply', async (req, res) => {
+    try {
+        const { phone_number, message } = req.body;
+        if (!phone_number || !message) {
+            return res.status(400).json({ success: false, error: 'phone_number and message are required' });
+        }
+
+        // Send via WhatsApp API
+        const result = await whatsappService.sendText(phone_number, message);
+
+        // Save the sent message to the conversation so it shows in the inbox
+        const waMessageId = result?.messages?.[0]?.id || null;
+        let conversation = await Conversation.findOne({ phone_number }).sort({ createdAt: -1 });
+        if (!conversation) {
+            conversation = await Conversation.create({
+                phone_number,
+                session_id: `${phone_number}_${Date.now()}`,
+                status: 'active'
+            });
+        }
+
+        conversation.messages.push({
+            role: 'assistant',
+            content: message,
+            timestamp: new Date(),
+            message_type: 'text',
+            message_id: waMessageId,          // ← track for delivery receipts
+            delivery_status: 'sent',           // ← starts as ✓ single tick
+            metadata: { manual: true, sent_by: 'agent' }
+        });
+        conversation.last_message_at = new Date();
+        await conversation.save();
+
+        logger.info('📤 Manual reply sent from inbox', { phone_number, message });
+        res.json({ success: true, data: result });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// POST /api/inbox/send-media — upload file, send as WhatsApp media message
+router.post('/inbox/send-media', upload.single('file'), async (req, res) => {
+    try {
+        const { phone_number, caption } = req.body;
+        const file = req.file;
+
+        if (!phone_number || !file) {
+            return res.status(400).json({ success: false, error: 'phone_number and file are required' });
+        }
+
+        const mediaType = getMediaType(file.mimetype);
+
+        // Remap audio/webm → audio/ogg (Chrome records webm/opus, Meta only accepts ogg/opus)
+        const { mimeType: finalMime, filename: finalName } = remapMimeForMeta(file.mimetype, file.originalname);
+
+        // 1. Upload to Meta
+        const mediaId = await whatsappService.uploadMedia(file.buffer, finalMime, finalName);
+
+        // 2. Send via WhatsApp API
+        await whatsappService.sendMedia(phone_number, mediaType, mediaId, caption || '', finalName);
+
+        // 3. Save locally for dashboard playback/preview
+        const localFileName = `${Date.now()}_${finalName}`;
+        const uploadsDir = path.join(__dirname, '../../public/uploads');
+        fs.writeFileSync(path.join(uploadsDir, localFileName), file.buffer);
+        const mediaUrl = `/api/uploads/${localFileName}`;
+
+        // 4. Save to conversation
+        let conversation = await Conversation.findOne({ phone_number }).sort({ createdAt: -1 });
+        if (!conversation) {
+            conversation = await Conversation.create({
+                phone_number,
+                session_id: `${phone_number}_${Date.now()}`,
+                status: 'active'
+            });
+        }
+
+        conversation.messages.push({
+            role: 'assistant',
+            content: caption || `[${mediaType}: ${finalName}]`,
+            timestamp: new Date(),
+            message_type: mediaType,
+            message_id: null,                  // media messages don't always return id immediately
+            delivery_status: 'sent',           // ← starts as ✓ single tick
+            metadata: {
+                manual: true,
+                sent_by: 'agent',
+                filename: finalName,
+                media_type: mediaType,
+                media_url: mediaUrl
+            }
+        });
+        conversation.last_message_at = new Date();
+        await conversation.save();
+
+        logger.info('📎 Media sent from inbox', { phone_number, mediaType, filename: file.originalname });
+        res.json({ success: true, mediaType, filename: file.originalname });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+export default router;

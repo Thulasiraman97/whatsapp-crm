@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  whatsapp-api:
+    build: .
+    container_name: wele-whatsapp-api
+    ports:
+      - "3000:3000"
+    restart: always
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: wele-whatsapp-redis
+    ports:
+      - "6379:6379"
+    restart: always
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:

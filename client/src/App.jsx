@@ -1,0 +1,184 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import NavBar from './components/NavBar';
+import Sidebar from './components/Sidebar';
+import ChatArea from './components/ChatArea';
+import NewChatModal from './components/NewChatModal';
+import BulkSendModal from './components/BulkSendModal';
+import Toast from './components/Toast';
+import ParticleBackground from './components/ParticleBackground';
+import Dashboard from './pages/Dashboard';
+import Reports from './pages/Reports';
+import { useToast } from './hooks/useToast';
+import styles from './App.module.css';
+
+export default function App() {
+  const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports'
+
+  // Inbox state
+  const [conversations, setConversations] = useState([]);
+  const [loadingConvs, setLoadingConvs] = useState(true);
+  const [activePhone, setActivePhone] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [lead, setLead] = useState(null);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showNewChat, setShowNewChat] = useState(false);
+  const [showBulkSend, setShowBulkSend] = useState(false);
+  const { toast, showToast } = useToast();
+
+  const pollConvsTimer = useRef(null);
+  const pollMsgTimer = useRef(null);
+
+  // ─── Load conversations ────────────────────────────
+  const loadConversations = useCallback(async () => {
+    try {
+      const res = await fetch('/api/inbox');
+      const json = await res.json();
+      if (json.success) setConversations(json.data || []);
+    } catch { /* silent */ } finally {
+      setLoadingConvs(false);
+    }
+  }, []);
+
+  // ─── Load messages for active phone ───────────────
+  const loadMessages = useCallback(async (phone) => {
+    if (!phone) return;
+    try {
+      const res = await fetch(`/api/inbox/${phone}`);
+      const json = await res.json();
+      if (json.success) {
+        setMessages(json.data.messages || []);
+        setLead(json.data.lead || null);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  // ─── Initial conversations + 30s poll ─────────────
+  useEffect(() => {
+    loadConversations();
+    pollConvsTimer.current = setInterval(loadConversations, 30000);
+    return () => clearInterval(pollConvsTimer.current);
+  }, [loadConversations]);
+
+  // ─── Active phone → start messages poll ───────────
+  useEffect(() => {
+    clearInterval(pollMsgTimer.current);
+    if (!activePhone) return;
+    setLoadingMessages(true);
+    loadMessages(activePhone).finally(() => setLoadingMessages(false));
+    pollMsgTimer.current = setInterval(() => loadMessages(activePhone), 10000);
+    return () => clearInterval(pollMsgTimer.current);
+  }, [activePhone, loadMessages]);
+
+  function openChat(phone) {
+    setPage('inbox');
+    setActivePhone(phone);
+    setMessages([]);
+    setLead(null);
+  }
+
+  const EmptyState = () => (
+    <div className={styles.emptyState}>
+      <div className={styles.emptyOrb}>
+        <div className={styles.emptyOrbRing} />
+        <div className={styles.emptyOrbInner}>💬</div>
+      </div>
+      <div className={styles.emptyTitle}>WeLe Inbox</div>
+      <p className={styles.emptyDesc}>Select a conversation or start a new one to begin.</p>
+      <button className={styles.emptyBtn} onClick={() => setShowNewChat(true)}>
+        ✏️ New Message
+      </button>
+    </div>
+  );
+
+  return (
+    <div className={styles.app}>
+      <ParticleBackground />
+      {/* Navbar only shown on dashboard */}
+      {page === 'dashboard' && (
+        <NavBar activePage={page} onNavigate={setPage} />
+      )}
+
+      {page === 'dashboard' ? (
+        <Dashboard showToast={showToast} onOpenReports={() => setPage('reports')} />
+      ) : page === 'reports' ? (
+        <>
+          <div className={styles.inboxNav} style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 0 32px', background: 'transparent', border: 'none' }}>
+            <button className={styles.backBtn} onClick={() => setPage('dashboard')}>
+              ← Dashboard
+            </button>
+          </div>
+          <Reports showToast={showToast} />
+        </>
+      ) : (
+        /* Inbox Layout */
+        <div className={styles.inboxWrap}>
+          {/* Mini nav strip for inbox */}
+          <div className={styles.inboxNav}>
+            <button className={styles.backBtn} onClick={() => setPage('dashboard')}>
+              ← Dashboard
+            </button>
+            <span className={styles.inboxTitle}>💬 Inbox</span>
+            <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
+              <button className={styles.composeTopBtn} onClick={() => setPage('reports')} style={{ background: 'transparent', color: '#8b5cf6', border: '1px solid currentColor' }}>
+                📊 Reports
+              </button>
+              <button className={styles.composeTopBtn} onClick={() => setShowBulkSend(true)} style={{ background: 'transparent', color: '#10b981', border: '1px solid currentColor' }}>
+                🚀 Bulk Send
+              </button>
+              <button className={styles.composeTopBtn} onClick={() => setShowNewChat(true)}>
+                ✏️ New
+              </button>
+            </div>
+          </div>
+          <div className={styles.inboxContent}>
+            <Sidebar
+              conversations={conversations}
+              loading={loadingConvs}
+              activePhone={activePhone}
+              onSelect={openChat}
+              onRefresh={loadConversations}
+              onNewChat={() => setShowNewChat(true)}
+              searchQuery={searchQuery}
+              onSearch={setSearchQuery}
+            />
+            {activePhone ? (
+              <ChatArea
+                phone={activePhone}
+                lead={lead}
+                messages={messages}
+                loadingMessages={loadingMessages}
+                onRefresh={() => loadMessages(activePhone)}
+                showToast={showToast}
+              />
+            ) : (
+              <div className={styles.chatAreaEmpty}><EmptyState /></div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* New Chat Modal */}
+      {showNewChat && (
+        <NewChatModal
+          onClose={() => setShowNewChat(false)}
+          onSuccess={async (phone) => {
+            await loadConversations();
+            openChat(phone);
+          }}
+          showToast={showToast}
+        />
+      )}
+
+      {/* Bulk Send Modal */}
+      {showBulkSend && (
+        <BulkSendModal
+          onClose={() => setShowBulkSend(false)}
+          showToast={showToast}
+        />
+      )}
+
+      <Toast message={toast.message} isError={toast.isError} visible={toast.visible} />
+    </div>
+  );
+}

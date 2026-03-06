@@ -1,0 +1,101 @@
+.bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background: linear-gradient(135deg, #ffffff 0%, #e6fdf2 100%);
+}
+
+/* Animated gradient blobs */
+.blob {
+    position: absolute;
+    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+    filter: blur(80px);
+    animation: blobMove 18s ease-in-out infinite;
+    will-change: transform, border-radius;
+}
+
+.blob1 {
+    width: 1200px;
+    height: 1200px;
+    top: -400px;
+    left: -400px;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.4) 0%, rgba(52, 211, 153, 0.15) 60%, transparent 100%);
+    animation-duration: 22s;
+}
+
+.blob2 {
+    width: 1000px;
+    height: 1000px;
+    bottom: -300px;
+    right: -200px;
+    background: radial-gradient(circle, rgba(5, 150, 105, 0.3) 0%, rgba(16, 185, 129, 0.1) 60%, transparent 100%);
+    animation-duration: 28s;
+    animation-delay: -8s;
+}
+
+.blob3 {
+    width: 800px;
+    height: 800px;
+    top: 40%;
+    left: 40%;
+    background: radial-gradient(circle, rgba(52, 211, 153, 0.3) 0%, rgba(110, 231, 183, 0.1) 60%, transparent 100%);
+    animation-duration: 20s;
+    animation-delay: -14s;
+}
+
+@keyframes blobMove {
+
+    0%,
+    100% {
+        border-radius: 60% 40% 30% 70%/60% 30% 70% 40%;
+        transform: translate(0, 0) scale(1);
+    }
+
+    25% {
+        border-radius: 30% 60% 70% 40%/50% 60% 30% 60%;
+        transform: translate(20px, -30px) scale(1.06);
+    }
+
+    50% {
+        border-radius: 50% 60% 30% 60%/30% 60% 40% 60%;
+        transform: translate(-15px, 25px) scale(0.97);
+    }
+
+    75% {
+        border-radius: 60% 40% 60% 40%/70% 30% 60% 40%;
+        transform: translate(15px, 10px) scale(1.03);
+    }
+}
+
+/* Floating particles */
+.particle {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.9), rgba(52, 211, 153, 0.4));
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+    animation: particleDrift linear infinite;
+    will-change: transform, opacity;
+}
+
+@keyframes particleDrift {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 0.6;
+    }
+
+    30% {
+        opacity: 1;
+    }
+
+    60% {
+        transform: translate(calc(var(--dx, 20px)), calc(var(--dy, -60px))) scale(1.2);
+        opacity: 0.7;
+    }
+
+    100% {
+        transform: translate(calc(var(--dx, 10px)), calc(var(--dy, -120px))) scale(0.6);
+        opacity: 0;
+    }
+}
