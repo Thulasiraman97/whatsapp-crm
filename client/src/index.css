@@ -84,14 +84,14 @@ body {
   font-family: 'Inter', -apple-system, sans-serif;
   background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
   color: var(--text-primary);
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* ══════════════════════════════════════════════════ */
