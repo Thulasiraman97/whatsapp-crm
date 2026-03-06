@@ -71,7 +71,7 @@ app.get('/', (req, res) => {
 const clientBuildPath = join(__dirname, '../client/dist');
 if (fs.existsSync(clientBuildPath)) {
     app.use(express.static(clientBuildPath));
-    app.get('*', (req, res) => {
+    app.use((req, res) => {
         res.sendFile(join(clientBuildPath, 'index.html'));
     });
 } else {
