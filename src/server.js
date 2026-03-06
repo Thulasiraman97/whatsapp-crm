@@ -50,8 +50,8 @@ app.use('/api/uploads', express.static(uploadsDir));
 app.use('/', webhookRoutes);       // /webhook
 app.use('/api', apiRoutes);        // /api/*
 
-// Root endpoint
-app.get('/', (req, res) => {
+// Info endpoint
+app.get('/api/info', (req, res) => {
     res.json({
         service: 'WeLe WhatsApp Automation System',
         version: '1.0.0',
