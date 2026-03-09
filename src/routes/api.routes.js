@@ -184,7 +184,9 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
             created_by: 'admin',
         });
 
-        const promises = records.map(async (row) => {
+        // Process recipients in series with a small delay to avoid rate limiting
+        const recipientResults = [];
+        for (const row of records) {
             const phone = String(row['phone_number']).trim();
             const name = String(row['name'] || row['User name'] || row['username'] || 'Unknown');
 
@@ -215,13 +217,6 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                 const result = await whatsappService.sendTemplate(phone, template_name, templateInfo.language, components);
                 messageId = result?.messages?.[0]?.id || null;
                 deliveryStatus = 'sent';
-
-                // ── Save/Update Lead in CRM ──
-                try {
-                    await crmEngine.getOrCreateLead(phone, phone, name);
-                } catch (leadErr) {
-                    logger.warn(`Could not sync lead for bulk recipient ${phone}`, { error: leadErr.message });
-                }
 
                 // ── Save to Conversation so it shows in Inbox ──
                 try {
@@ -257,10 +252,10 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                 logger.error(`CSV Bulk failed for ${phone}`, { error: err.response?.data || err.message });
             }
 
-            return { phone_number: phone, name, status: deliveryStatus, message_id: messageId };
-        });
-
-        const recipientResults = await Promise.all(promises);
+            recipientResults.push({ phone_number: phone, name, status: deliveryStatus, message_id: messageId });
+            // Small pause between messages to stay safe with Meta rate limits
+            await new Promise(resolve => setTimeout(resolve, 150));
+        }
 
         const successes = recipientResults.filter(r => r.status === 'sent').length;
         const failures = recipientResults.filter(r => r.status === 'failed').length;
@@ -495,16 +490,13 @@ router.get('/inbox', async (req, res) => {
     try {
         const conversations = await Conversation.find({})
             .sort({ last_message_at: -1 })
-            .limit(100)
+            .limit(1000)
             .lean();
-
-        const phones = conversations.map(c => c.phone_number);
-        const leads = await Lead.find({ phone_number: { $in: phones } }).select('phone_number name').lean();
-        const leadMap = leads.reduce((acc, l) => ({ ...acc, [l.phone_number]: l.name }), {});
+        
+        console.log(`📡 [API] /inbox called: Found ${conversations.length} records in DB`);
 
         const inbox = conversations.map(c => ({
             phone_number: c.phone_number,
-            name: leadMap[c.phone_number] || '',
             session_id: c.session_id,
             status: c.status,
             unread_count: c.unread_count || 0,

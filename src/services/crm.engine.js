@@ -9,7 +9,7 @@ import logger from '../utils/logger.js';
 
 class CRMEngine {
     // ─── Get or create lead ────────────────────────────
-    async getOrCreateLead(phoneNumber, waId = '', profileName = '') {
+    async getOrCreateLead(phoneNumber, waId = '') {
         try {
             let lead = await Lead.findOne({ phone_number: phoneNumber });
 
@@ -17,7 +17,6 @@ class CRMEngine {
                 lead = await Lead.create({
                     phone_number: phoneNumber,
                     wa_id: waId || phoneNumber,
-                    name: profileName || '',
                     first_interaction: new Date(),
                     last_interaction: new Date(),
                 });
@@ -28,9 +27,6 @@ class CRMEngine {
                     phone_number: phoneNumber,
                     lead_id: lead._id,
                 });
-            } else if ((!lead.name || lead.name === 'Unknown') && profileName && profileName !== 'Unknown') {
-                lead.name = profileName;
-                await lead.save();
             }
 
             return lead;

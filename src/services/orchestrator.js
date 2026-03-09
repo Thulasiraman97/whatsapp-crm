@@ -16,7 +16,7 @@ import logger from '../utils/logger.js';
 
 class ConversationOrchestrator {
     // ─── Main message handler ─────────────────────────
-    async handleIncomingMessage(phoneNumber, messageText, messageId, waId, interactiveId = null, messageType = 'text', profileName = '') {
+    async handleIncomingMessage(phoneNumber, messageText, messageId, waId, interactiveId = null, messageType = 'text') {
         try {
             // Mark as read
             if (messageId) await whatsappService.markAsRead(messageId);
@@ -29,7 +29,7 @@ class ConversationOrchestrator {
             });
 
             // Get or create lead
-            const lead = await crmEngine.getOrCreateLead(phoneNumber, waId, profileName);
+            const lead = await crmEngine.getOrCreateLead(phoneNumber, waId);
 
             // Get or create conversation session
             const conversation = await this._getOrCreateSession(phoneNumber, lead._id);
