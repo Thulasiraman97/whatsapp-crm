@@ -76,8 +76,10 @@ router.post('/webhook', async (req, res) => {
 
                 for (const message of messages) {
                     const phoneNumber = message.from;
-                    const waId = contacts?.[0]?.wa_id || phoneNumber;
-                    const profileName = contacts?.[0]?.profile?.name || '';
+                    // Match contact by wa_id (which usually matches message.from)
+                    const contact = contacts.find(c => c.wa_id === phoneNumber);
+                    const waId = contact?.wa_id || phoneNumber;
+                    const profileName = contact?.profile?.name || '';
 
                     let messageText = '';
                     let messageType = message.type;
@@ -117,7 +119,7 @@ router.post('/webhook', async (req, res) => {
 
                     // Process through orchestrator
                     await orchestrator.handleIncomingMessage(
-                        phoneNumber, messageText, message.id, waId, interactiveId, messageType
+                        phoneNumber, messageText, message.id, waId, interactiveId, messageType, profileName
                     );
                 }
             }

@@ -99,7 +99,7 @@ function ConvItem({ conv, active, onClick, index }) {
 
             {/* Info */}
             <div className={styles.info}>
-                <div className={styles.phone}>{conv.phone_number}</div>
+                <div className={styles.phone}>{conv.name ? `${conv.name} (${conv.phone_number})` : conv.phone_number}</div>
                 <div className={styles.preview}>{preview.replace(/<br>/g, ' ')}</div>
             </div>
 

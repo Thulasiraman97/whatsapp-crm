@@ -216,6 +216,13 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                 messageId = result?.messages?.[0]?.id || null;
                 deliveryStatus = 'sent';
 
+                // ── Save/Update Lead in CRM ──
+                try {
+                    await crmEngine.getOrCreateLead(phone, phone, name);
+                } catch (leadErr) {
+                    logger.warn(`Could not sync lead for bulk recipient ${phone}`, { error: leadErr.message });
+                }
+
                 // ── Save to Conversation so it shows in Inbox ──
                 try {
                     let conversation = await Conversation.findOne({ phone_number: phone }).sort({ createdAt: -1 });
@@ -491,8 +498,13 @@ router.get('/inbox', async (req, res) => {
             .limit(100)
             .lean();
 
+        const phones = conversations.map(c => c.phone_number);
+        const leads = await Lead.find({ phone_number: { $in: phones } }).select('phone_number name').lean();
+        const leadMap = leads.reduce((acc, l) => ({ ...acc, [l.phone_number]: l.name }), {});
+
         const inbox = conversations.map(c => ({
             phone_number: c.phone_number,
+            name: leadMap[c.phone_number] || '',
             session_id: c.session_id,
             status: c.status,
             unread_count: c.unread_count || 0,
