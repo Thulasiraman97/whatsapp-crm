@@ -106,6 +106,7 @@ function ConvItem({ conv, active, onClick, index }) {
             {/* Meta */}
             <div className={styles.meta}>
                 <div className={styles.time}>{conv.last_message_at ? formatTime(conv.last_message_at) : ''}</div>
+                {conv.unread_count > 0 && <div className={styles.unreadCount}>{conv.unread_count}</div>}
             </div>
         </div>
     );

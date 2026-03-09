@@ -25,9 +25,33 @@ export default function App() {
   const [showNewChat, setShowNewChat] = useState(false);
   const [showBulkSend, setShowBulkSend] = useState(false);
   const { toast, showToast } = useToast();
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const prevUnreadRef = useRef(0);
 
   const pollConvsTimer = useRef(null);
   const pollMsgTimer = useRef(null);
+
+  // ─── Play Sound Logic ─────────────────────────────
+  const playNotificationSound = useCallback(() => {
+    try {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(500, audioCtx.currentTime); 
+      oscillator.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.1); 
+      
+      gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); 
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.3);
+    } catch { /* silent */ }
+  }, []);
 
   // ─── Load conversations ────────────────────────────
   const loadConversations = useCallback(async () => {
@@ -56,9 +80,19 @@ export default function App() {
   // ─── Initial conversations + 30s poll ─────────────
   useEffect(() => {
     loadConversations();
-    pollConvsTimer.current = setInterval(loadConversations, 30000);
+    pollConvsTimer.current = setInterval(loadConversations, 10000); // 10s is better for whatsapp-like feel
     return () => clearInterval(pollConvsTimer.current);
   }, [loadConversations]);
+
+  useEffect(() => {
+    const totalUnread = conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
+    if (totalUnread > prevUnreadRef.current) {
+        if (soundEnabled) {
+            playNotificationSound();
+        }
+    }
+    prevUnreadRef.current = totalUnread;
+  }, [conversations, soundEnabled, playNotificationSound]);
 
   // ─── Active phone → start messages poll ───────────
   useEffect(() => {
@@ -120,6 +154,9 @@ export default function App() {
             </button>
             <span className={styles.inboxTitle}>💬 Inbox</span>
             <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
+              <button className={styles.composeTopBtn} onClick={() => setSoundEnabled(!soundEnabled)} style={{ background: 'transparent', color: soundEnabled ? '#10b981' : '#94a3b8', border: '1px solid currentColor', fontSize: '13px' }}>
+                {soundEnabled ? '🔊 Sound: On' : '🔇 Muted'}
+              </button>
               <button className={styles.composeTopBtn} onClick={() => setPage('reports')} style={{ background: 'transparent', color: '#8b5cf6', border: '1px solid currentColor' }}>
                 📊 Reports
               </button>

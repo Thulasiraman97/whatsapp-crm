@@ -42,6 +42,7 @@ const conversationSchema = new mongoose.Schema({
     },
 
     // Session state
+    unread_count: { type: Number, default: 0 },
     status: {
         type: String,
         enum: ['active', 'idle', 'closed', 'escalated'],

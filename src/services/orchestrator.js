@@ -40,6 +40,7 @@ class ConversationOrchestrator {
                 message_id: messageId, timestamp: new Date(),
                 message_type: messageType,
             });
+            conversation.unread_count = (conversation.unread_count || 0) + 1;
             conversation.last_message_at = new Date();
             await conversation.save();
 
@@ -59,10 +60,15 @@ class ConversationOrchestrator {
             if (scoreDelta) await crmEngine.updateLeadScore(phoneNumber, scoreDelta);
 
             // Route message
-            const route = this._determineRoute(messageText, intent, lead);
+            const route = lead.ai_reply_enabled === false ? 'paused' : this._determineRoute(messageText, intent, lead);
             conversation.routed_to = route;
             conversation.detected_intents.push(intent.intent);
             await conversation.save();
+
+            if (lead.ai_reply_enabled === false) {
+                logger.info('⏸️ AI reply is disabled for this lead', { phone: phoneNumber });
+                return;
+            }
 
             let response;
             switch (route) {

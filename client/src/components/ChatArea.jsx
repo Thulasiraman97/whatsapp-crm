@@ -253,6 +253,27 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
 
     const canSend = !sending && (replyText.trim() || selectedFile || audioBlob);
 
+    async function toggleAiReply() {
+        const currentMode = lead?.ai_reply_enabled ?? true;
+        const newStatus = !currentMode;
+        try {
+            const res = await fetch(`/api/leads/${phone}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ai_reply_enabled: newStatus }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                showToast(`AI Reply is now ${newStatus ? 'ENABLED' : 'DISABLED'}`);
+                onRefresh();
+            } else {
+                showToast('❌ Failed to update AI status', true);
+            }
+        } catch { showToast('❌ Network error', true); }
+    }
+
+    const aiEnabled = lead?.ai_reply_enabled ?? true;
+
     return (
         <div className={styles.area}>
             {/* Header */}
@@ -273,7 +294,16 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
                         </div>
                     </div>
                 </div>
-                <button className={styles.headerBtn} onClick={onRefresh} title="Refresh">↻</button>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div 
+                        className={`${styles.aiToggle} ${aiEnabled ? styles.aiToggleOn : styles.aiToggleOff}`}
+                        onClick={toggleAiReply}
+                        title={`Click to ${aiEnabled ? 'disable' : 'enable'} AI auto-reply`}
+                    >
+                        {aiEnabled ? '🤖 AI: ON' : '⏸️ AI: OFF'}
+                    </div>
+                    <button className={styles.headerBtn} onClick={onRefresh} title="Refresh">↻</button>
+                </div>
             </div>
 
             {/* Messages */}

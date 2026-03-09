@@ -88,10 +88,11 @@ const leadSchema = new mongoose.Schema({
     tags: [{ type: String }],
     notes: [{ text: String, added_by: String, date: { type: Date, default: Date.now } }],
 
-    // Human handoff
+    // Human handoff & AI
     assigned_agent: { type: String, default: '' },
     needs_human: { type: Boolean, default: false },
     human_handoff_reason: { type: String, default: '' },
+    ai_reply_enabled: { type: Boolean, default: true },
 
     // Source
     source: {

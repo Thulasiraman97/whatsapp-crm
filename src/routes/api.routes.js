@@ -204,7 +204,7 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
             if (templateInfo.variables.length > 0) {
                 components.push({
                     type: 'body',
-                    parameters: templateInfo.variables.map(v => ({ type: 'text', text: String(row[v] || '') }))
+                    parameters: templateInfo.variables.map(v => ({ type: 'text', text: String(row[v] || '').replace(/[\r\n]+/g, ' ').trim() }))
                 });
             }
 
@@ -495,6 +495,7 @@ router.get('/inbox', async (req, res) => {
             phone_number: c.phone_number,
             session_id: c.session_id,
             status: c.status,
+            unread_count: c.unread_count || 0,
             last_message_at: c.last_message_at,
             message_count: c.messages.length,
             last_message: c.messages.length > 0 ? c.messages[c.messages.length - 1] : null,
@@ -507,6 +508,11 @@ router.get('/inbox', async (req, res) => {
 // GET /api/inbox/:phone — get full message history for a number
 router.get('/inbox/:phone', async (req, res) => {
     try {
+        await Conversation.updateMany(
+            { phone_number: req.params.phone, unread_count: { $gt: 0 } },
+            { $set: { unread_count: 0 } }
+        );
+
         const conversations = await Conversation.find({ phone_number: req.params.phone })
             .sort({ createdAt: -1 })
             .limit(10)

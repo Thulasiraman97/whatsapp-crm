@@ -88,7 +88,7 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                         type: 'body',
                         parameters: selectedTemplateInfo.variables.map(v => ({
                             type: 'text',
-                            text: variableValues[v] || '',
+                            text: (variableValues[v] || '').replace(/[\r\n]+/g, ' ').trim(),
                         }))
                     });
                 }
