@@ -71,8 +71,8 @@ const conversationSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-// Auto-close sessions older than 24 hours
-conversationSchema.index({ last_message_at: 1 }, { expireAfterSeconds: 86400 });
+// Auto-close sessions older than 24 hours - REMOVED for CRM history retention
+// conversationSchema.index({ last_message_at: 1 }, { expireAfterSeconds: 86400 });
 conversationSchema.index({ phone_number: 1, status: 1 });
 
 const Conversation = mongoose.model('Conversation', conversationSchema);
