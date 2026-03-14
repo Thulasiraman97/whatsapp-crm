@@ -1,0 +1,315 @@
+/* ============================================ */
+/* ActiveCallBar — Floating call overlay        */
+/* ============================================ */
+
+.overlay {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  animation: slideUpCall 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideUpCall {
+  from { opacity: 0; transform: translateX(-50%) translateY(100px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+.bar {
+  background: rgba(6, 78, 59, 0.96);
+  backdrop-filter: blur(24px);
+  border-radius: 20px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.3),
+    0 0 40px rgba(16, 185, 129, 0.15);
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 580px;
+  max-width: 700px;
+}
+
+/* Row 1: Call info + controls */
+
+.callInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.15);
+}
+
+.callAvatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10b981, #059669);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+  flex-shrink: 0;
+}
+
+.callDetails {
+  flex: 1;
+}
+
+.callNumber {
+  font-size: 16px;
+  font-weight: 800;
+  color: white;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.callStatusRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.statusInitiated {
+  background: #f59e0b;
+  animation: blink 1s ease infinite;
+}
+
+.statusRinging {
+  background: #3b82f6;
+  animation: blink 0.5s ease infinite;
+}
+
+.statusConnected {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.callStatusText {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+.callTimer {
+  font-size: 13px;
+  font-weight: 700;
+  color: #10b981;
+  font-family: 'JetBrains Mono', monospace;
+  margin-left: auto;
+}
+
+/* Controls row */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+}
+
+.ctrlBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 60px;
+}
+
+.ctrlBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+.ctrlActive {
+  background: rgba(16, 185, 129, 0.2) !important;
+  border-color: rgba(16, 185, 129, 0.4) !important;
+  color: #10b981 !important;
+}
+
+.ctrlRecording {
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  color: #ef4444 !important;
+  animation: pulseRec 1.5s ease infinite;
+}
+
+@keyframes pulseRec {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.3); }
+}
+
+.ctrlIcon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ctrlLabel {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+/* End call button */
+.endBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 60px;
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.3);
+}
+
+.endBtn:hover {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 8px 24px rgba(239, 68, 68, 0.5);
+}
+
+/* Answer Call Button */
+.answerBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 60px;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+}
+
+.answerBtn:hover {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.5);
+}
+
+/* Expand panels */
+.expandPanel {
+  border-top: 1px solid rgba(16, 185, 129, 0.15);
+  padding-top: 12px;
+  animation: fadeInPanel 0.2s ease;
+}
+
+@keyframes fadeInPanel {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* DTMF dialpad */
+.dtmfGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-width: 240px;
+  margin: 0 auto;
+}
+
+.dtmfKey {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: white;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.dtmfKey:hover {
+  background: rgba(16, 185, 129, 0.15);
+  transform: scale(1.1);
+}
+
+.dtmfKey:active {
+  transform: scale(0.95);
+  background: rgba(16, 185, 129, 0.25);
+}
+
+/* Transfer panel */
+.transferRow {
+  display: flex;
+  gap: 8px;
+}
+
+.transferInput {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-size: 14px;
+  outline: none;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.transferInput::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.transferInput:focus {
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.transferSubmit {
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.transferSubmit:hover {
+  transform: scale(1.05);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .bar {
+    min-width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+  }
+  .ctrlLabel { display: none; }
+  .ctrlBtn { min-width: 44px; padding: 8px; }
+}

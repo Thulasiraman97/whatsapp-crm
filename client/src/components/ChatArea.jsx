@@ -1,18 +1,21 @@
 import { useState, useRef, useEffect } from 'react';
 import MessageBubble from './MessageBubble';
 import Spinner from './Spinner';
+import CallPanel from './CallPanel';
 import { formatSize } from '../utils/helpers';
 import styles from './ChatArea.module.css';
 // Use global lamejs loaded from CDN to avoid ES Module strict-mode `MPEGMode is not defined` error
 const lamejs = window.lamejs;
 
-export default function ChatArea({ phone, lead, messages, loadingMessages, onRefresh, showToast }) {
+export default function ChatArea({ phone, lead, messages, loadingMessages, onRefresh, showToast, onWebRtcCall, webRtcReady }) {
     const [replyText, setReplyText] = useState('');
     const [selectedFile, setSelectedFile] = useState(null);
     const [filePreview, setFilePreview] = useState(null);
     const [sending, setSending] = useState(false);
     const [attachOpen, setAttachOpen] = useState(false);
     const [focused, setFocused] = useState(false);
+    const [showCallPanel, setShowCallPanel] = useState(false);
+    const [callInProgress, setCallInProgress] = useState(false);
 
     // Audio recording state
     const [recording, setRecording] = useState(false);
@@ -272,10 +275,36 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
         } catch { showToast('❌ Network error', true); }
     }
 
+    async function handleClickToCall() {
+        if (callInProgress) return;
+        if (!webRtcReady) {
+            showToast('⚠️ WebRTC not ready — please wait for agent login', true);
+            return;
+        }
+        setCallInProgress(true);
+        try {
+            const res = await fetch('/api/telecmi/calls/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ toNumber: phone }),
+            });
+            const json = await res.json();
+            if (!json.success) {
+                showToast('❌ ' + (json.error || 'Call failed'), true);
+            }
+            // No success toast — the ActiveCallBar overlay shows the call status
+        } catch {
+            showToast('❌ Network error', true);
+        } finally {
+            setTimeout(() => setCallInProgress(false), 3000);
+        }
+    }
+
     const aiEnabled = lead?.ai_reply_enabled ?? true;
 
     return (
-        <div className={styles.area}>
+        <div className={styles.area} style={{ display: 'flex' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             {/* Header */}
             <div className={styles.header}>
                 <div className={styles.headerLeft}>
@@ -294,7 +323,25 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
                         </div>
                     </div>
                 </div>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <button
+                        className={`${styles.headerBtn} ${styles.callIconBtn}`}
+                        onClick={handleClickToCall}
+                        disabled={callInProgress}
+                        title="Call this person"
+                        style={{ color: callInProgress ? '#f59e0b' : '#10b981' }}
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z" />
+                        </svg>
+                    </button>
+                    <button
+                        className={`${styles.headerBtn} ${showCallPanel ? styles.headerBtnActive : ''}`}
+                        onClick={() => setShowCallPanel(!showCallPanel)}
+                        title={showCallPanel ? 'Hide call logs' : 'Show call logs'}
+                    >
+                        📋
+                    </button>
                     <div 
                         className={`${styles.aiToggle} ${aiEnabled ? styles.aiToggleOn : styles.aiToggleOff}`}
                         onClick={toggleAiReply}
@@ -447,6 +494,12 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
             <input ref={audioInputRef} type="file" hidden accept="audio/*" onChange={e => handleFileSelected(e, 'audio')} />
 
             {attachOpen && <div className={styles.backdrop} onClick={() => setAttachOpen(false)} />}
+          </div>
+
+          {/* Call Panel — 20% side panel */}
+          {showCallPanel && (
+            <CallPanel phone={phone} onClose={() => setShowCallPanel(false)} />
+          )}
         </div>
     );
 }

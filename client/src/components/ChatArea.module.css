@@ -136,6 +136,39 @@
     transform: rotate(180deg);
 }
 
+.callIconBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #10b981;
+    transition: all 0.25s;
+}
+
+.callIconBtn:hover {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
+    transform: scale(1.08) rotate(0deg);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+}
+
+.callIconBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    animation: pulse-call 1.5s ease infinite;
+}
+
+@keyframes pulse-call {
+    0%, 100% { box-shadow: none; }
+    50% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.3); }
+}
+
+.headerBtnActive {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #059669;
+    transform: rotate(0deg);
+}
+
 .aiToggle {
     display: flex;
     align-items: center;

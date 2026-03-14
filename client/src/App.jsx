@@ -8,11 +8,15 @@ import Toast from './components/Toast';
 import ParticleBackground from './components/ParticleBackground';
 import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
+import CallsPage from './pages/CallsPage';
+import ActiveCallBar from './components/ActiveCallBar';
+import TelecmiLoginModal from './components/TelecmiLoginModal';
+import { usePiopiy } from './hooks/usePiopiy';
 import { useToast } from './hooks/useToast';
 import styles from './App.module.css';
 
 export default function App() {
-  const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports'
+  const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports' | 'calls'
 
   // Inbox state
   const [conversations, setConversations] = useState([]);
@@ -27,6 +31,18 @@ export default function App() {
   const { toast, showToast } = useToast();
   const [soundEnabled, setSoundEnabled] = useState(true);
   const prevUnreadRef = useRef(0);
+
+  // TeleCMI / PIOPIY WebRTC State
+  const [agentCreds, setAgentCreds] = useState(() => {
+    const saved = localStorage.getItem('telecmi_agent_creds');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [showAgentLogin, setShowAgentLogin] = useState(!agentCreds);
+
+  const {
+    callState, isReady, makeCall, answerCall, rejectCall, endCall, 
+    muteCall, unMuteCall, holdCall, unHoldCall, sendDtmf
+  } = usePiopiy(agentCreds?.agentId, agentCreds?.password);
 
   const pollConvsTimer = useRef(null);
   const pollMsgTimer = useRef(null);
@@ -128,13 +144,15 @@ export default function App() {
   return (
     <div className={styles.app}>
       <ParticleBackground />
-      {/* Navbar only shown on dashboard */}
-      {page === 'dashboard' && (
+      {/* Navbar shown on dashboard and calls */}
+      {(page === 'dashboard' || page === 'calls') && (
         <NavBar activePage={page} onNavigate={setPage} />
       )}
 
       {page === 'dashboard' ? (
         <Dashboard showToast={showToast} onOpenReports={() => setPage('reports')} />
+      ) : page === 'calls' ? (
+        <CallsPage showToast={showToast} onBack={() => setPage('dashboard')} />
       ) : page === 'reports' ? (
         <>
           <div className={styles.inboxNav} style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 0 32px', background: 'transparent', border: 'none' }}>
@@ -187,6 +205,8 @@ export default function App() {
                 loadingMessages={loadingMessages}
                 onRefresh={() => loadMessages(activePhone)}
                 showToast={showToast}
+                onWebRtcCall={makeCall}
+                webRtcReady={isReady}
               />
             ) : (
               <div className={styles.chatAreaEmpty}><EmptyState /></div>
@@ -214,6 +234,32 @@ export default function App() {
           showToast={showToast}
         />
       )}
+
+      {/* TeleCMI Agent Login Modal */}
+      {showAgentLogin && (
+        <TelecmiLoginModal 
+          onClose={() => setShowAgentLogin(false)} 
+          onLogin={(id, pass) => {
+            const creds = { agentId: id, password: pass };
+            localStorage.setItem('telecmi_agent_creds', JSON.stringify(creds));
+            setAgentCreds(creds);
+            setShowAgentLogin(false);
+            showToast('✅ Connecting TeleCMI WebRTC...');
+          }} 
+        />
+      )}
+
+      {/* Active Call UI (Overlay) */}
+      <ActiveCallBar 
+        callState={callState}
+        onAnswer={answerCall}
+        onReject={rejectCall}
+        onEndCall={endCall}
+        onMute={muteCall}
+        onHold={holdCall}
+        showToast={showToast}
+        onTransfer={(num) => showToast('Transfer feature: ' + num)}
+      />
 
       <Toast message={toast.message} isError={toast.isError} visible={toast.visible} />
     </div>

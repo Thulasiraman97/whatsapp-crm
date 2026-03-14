@@ -120,9 +120,6 @@ class ConversationOrchestrator {
             return response;
         } catch (err) {
             logger.error('❌ Orchestrator error', { phone: phoneNumber, error: err.message });
-            await whatsappService.sendText(phoneNumber,
-                "Thanks for your message! Our team will get back to you shortly. 🙏"
-            );
         }
     }
 

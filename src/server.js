@@ -1,11 +1,14 @@
 // ============================================
 // WeLe EdTech - Main Server
 // WhatsApp Automation + CRM + Scheduler System
+// + TeleCMI Calling Integration
 // ============================================
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import fs from 'fs';
+import http from 'http';
+import { Server as SocketIOServer } from 'socket.io';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import config from './config/index.js';
@@ -15,11 +18,28 @@ import ragService from './services/rag.service.js';
 import schedulerEngine from './services/scheduler.engine.js';
 import webhookRoutes from './routes/webhook.routes.js';
 import apiRoutes from './routes/api.routes.js';
+import telecmiWebhookRoutes from './routes/telecmi.webhook.routes.js';
+import telecmiApiRoutes from './routes/telecmi.api.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
+const server = http.createServer(app);
+
+// ─── Socket.IO ──────────────────────────────────────
+const io = new SocketIOServer(server, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+});
+app.set('io', io);
+
+io.on('connection', (socket) => {
+  logger.info('🔌 Socket.IO client connected', { id: socket.id });
+
+  socket.on('disconnect', () => {
+    logger.debug('🔌 Socket.IO client disconnected', { id: socket.id });
+  });
+});
 
 // ─── Middleware ──────────────────────────────────────
 app.use(helmet({
@@ -53,6 +73,10 @@ app.use('/api/uploads', express.static(uploadsDir));
 app.use('/', webhookRoutes);       // /webhook
 app.use('/api', apiRoutes);        // /api/*
 
+// TeleCMI Routes
+app.use('/telecmi/webhook', telecmiWebhookRoutes);   // /telecmi/webhook/cdr, /telecmi/webhook/live
+app.use('/api/telecmi', telecmiApiRoutes);             // /api/telecmi/*
+
 // Info endpoint
 app.get('/api/info', (req, res) => {
     res.json({
@@ -66,6 +90,9 @@ app.get('/api/info', (req, res) => {
             leads: '/api/leads',
             campaigns: '/api/campaigns',
             analytics: '/api/analytics/summary',
+            telecmi_webhook_cdr: '/telecmi/webhook/cdr',
+            telecmi_webhook_live: '/telecmi/webhook/live',
+            telecmi_api: '/api/telecmi/*',
         },
     });
 });
@@ -104,8 +131,8 @@ async function bootstrap() {
         // Start scheduler
         schedulerEngine.start();
 
-        // Start server
-        app.listen(config.port, () => {
+        // Start server with Socket.IO
+        server.listen(config.port, () => {
             logger.info(`
 ╔══════════════════════════════════════════════════╗
 ║   🚀 WeLe WhatsApp Automation System            ║
@@ -114,7 +141,9 @@ async function bootstrap() {
 ║   Env:       ${String(config.nodeEnv).padEnd(36)}║
 ║   MongoDB:   Connected                          ║
 ║   Scheduler: Running                            ║
+║   Socket.IO: Ready                              ║
 ║   Webhook:   /webhook                            ║
+║   TeleCMI:   /telecmi/webhook/*                  ║
 ║   API:       /api                                ║
 ╚══════════════════════════════════════════════════╝
       `);
@@ -129,12 +158,14 @@ async function bootstrap() {
 process.on('SIGTERM', () => {
     logger.info('SIGTERM received. Shutting down...');
     schedulerEngine.stop();
+    server.close();
     process.exit(0);
 });
 
 process.on('SIGINT', () => {
     logger.info('SIGINT received. Shutting down...');
     schedulerEngine.stop();
+    server.close();
     process.exit(0);
 });
 
