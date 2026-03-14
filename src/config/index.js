@@ -65,6 +65,15 @@ const config = {
 
   // Admin
   adminPhone: process.env.ADMIN_PHONE || '919043104868',
+
+  // TeleCMI
+  telecmi: {
+    appId: process.env.TELECMI_APP_ID || '',
+    secret: process.env.TELECMI_SECRET || '',
+    userId: process.env.TELECMI_USER_ID || '',
+    callerId: process.env.TELECMI_CALLER_ID || '',
+    region: process.env.TELECMI_REGION || 'india',
+  },
 };
 
 export default config;

@@ -4,6 +4,7 @@ import styles from './NavBar.module.css';
 const TABS = [
     { id: 'dashboard', icon: '◈', label: 'Dashboard' },
     { id: 'inbox', icon: '◉', label: 'Inbox' },
+    { id: 'calls', icon: '☏', label: 'Calls' },
 ];
 
 export default function NavBar({ activePage, onNavigate }) {
