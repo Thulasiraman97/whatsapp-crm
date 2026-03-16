@@ -311,7 +311,7 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
 
     return (
         <div className={styles.area} style={{ display: 'flex' }}>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden' }}>
             {/* Header */}
             <div className={styles.header}>
                 <div className={styles.headerLeft}>

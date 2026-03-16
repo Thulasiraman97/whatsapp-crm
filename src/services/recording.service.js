@@ -7,7 +7,9 @@ import config from '../config/index.js';
 import CallLog from '../models/CallLog.js';
 import logger from '../utils/logger.js';
 
-const PIOPIY_PLAY_BASE = 'https://piopiy.telecmi.com/v1/piopiy/play';
+// Correct TeleCMI recording download endpoint
+// Docs: https://rest.telecmi.com/v2/play?appid=X&secret=X&file=X
+const TELECMI_PLAY_BASE = 'https://rest.telecmi.com/v2/play';
 
 class RecordingService {
   /**
@@ -18,10 +20,10 @@ class RecordingService {
     if (!filename) return null;
     const params = new URLSearchParams({
       appid: config.telecmi.appId,
-      token: config.telecmi.secret,
+      secret: config.telecmi.secret,   // TeleCMI docs use 'secret', NOT 'token'
       file: filename,
     });
-    return `${PIOPIY_PLAY_BASE}?${params.toString()}`;
+    return `${TELECMI_PLAY_BASE}?${params.toString()}`;
   }
 
   /**

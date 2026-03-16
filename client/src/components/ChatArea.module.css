@@ -6,8 +6,7 @@
     min-width: 0;
     min-height: 0;
     position: relative;
-    overflow: clip;
-    height: 100%;
+    overflow: hidden;
 }
 
 /* Subtle dot grid */
@@ -208,13 +207,12 @@
     transform: translateY(-1px);
 }
 
-/* Messages — independent scroll container */
+/* Messages — scrollable, bounded by flex parent height */
 .messages {
     position: relative;
     z-index: 1;
     flex: 1;
     min-height: 0;
-    height: 0;            /* force flex child to shrink */
     overflow-y: auto;
     overflow-x: hidden;
     padding: 24px 28px;
@@ -222,6 +220,20 @@
     flex-direction: column;
     gap: 4px;
     scroll-behavior: smooth;
+}
+
+.messages::-webkit-scrollbar {
+    width: 5px;
+}
+.messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+.messages::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.25);
+    border-radius: 3px;
+}
+.messages::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.45);
 }
 
 .noMsgs {
