@@ -54,24 +54,7 @@ export default function App() {
 
   const pollConvsTimer = useRef(null);
   const pollMsgTimer = useRef(null);
-  const activePhoneRef = useRef(activePhone);
-
-  // Keep ref in sync so socket callbacks always see latest activePhone
-  useEffect(() => { activePhoneRef.current = activePhone; }, [activePhone]);
-
-  // Socket.IO — drives real-time updates so polling is just a fallback
-  const { on } = useSocket();
-  useEffect(() => {
-    const unsub1 = on('whatsapp:message', () => {
-      loadConversations();
-      if (activePhoneRef.current) loadMessages(activePhoneRef.current);
-    });
-    const unsub2 = on('whatsapp:sent', () => {
-      loadConversations();
-      if (activePhoneRef.current) loadMessages(activePhoneRef.current);
-    });
-    return () => { unsub1(); unsub2(); };
-  }, [on, loadConversations, loadMessages]);
+  const activePhoneRef = useRef(null);
 
   // ─── Play Sound Logic ─────────────────────────────
   const playNotificationSound = useCallback(() => {
@@ -118,6 +101,22 @@ export default function App() {
       }
     } catch { /* silent */ }
   }, []);
+
+  // Socket.IO — drives real-time updates so polling is just a fallback
+  // MUST be placed after loadConversations & loadMessages are declared
+  const { on } = useSocket();
+  useEffect(() => { activePhoneRef.current = activePhone; }, [activePhone]);
+  useEffect(() => {
+    const unsub1 = on('whatsapp:message', () => {
+      loadConversations();
+      if (activePhoneRef.current) loadMessages(activePhoneRef.current);
+    });
+    const unsub2 = on('whatsapp:sent', () => {
+      loadConversations();
+      if (activePhoneRef.current) loadMessages(activePhoneRef.current);
+    });
+    return () => { unsub1(); unsub2(); };
+  }, [on, loadConversations, loadMessages]);
 
   // ─── Initial conversations + 30s poll (socket handles real-time) ─────────
   useEffect(() => {
