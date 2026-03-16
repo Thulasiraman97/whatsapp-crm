@@ -159,7 +159,7 @@ export default function App() {
       {page === 'dashboard' ? (
         <Dashboard showToast={showToast} onOpenReports={() => setPage('reports')} />
       ) : page === 'calls' ? (
-        <CallsPage showToast={showToast} onBack={() => setPage('dashboard')} />
+        <CallsPage showToast={showToast} onBack={() => setPage('dashboard')} onWebRtcCall={makeCall} webRtcReady={isReady} />
       ) : page === 'reports' ? (
         <>
           <div className={styles.inboxNav} style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 0 32px', background: 'transparent', border: 'none' }}>

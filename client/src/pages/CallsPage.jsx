@@ -8,7 +8,7 @@ import { useSocket } from '../hooks/useSocket';
 import RecordingPlayer from '../components/RecordingPlayer';
 import styles from './CallsPage.module.css';
 
-export default function CallsPage({ showToast, onBack }) {
+export default function CallsPage({ showToast, onBack, onWebRtcCall, webRtcReady }) {
   const [tab, setTab] = useState('dialer'); // dialer | history | live
   const { on, connected } = useSocket();
 
@@ -87,28 +87,26 @@ export default function CallsPage({ showToast, onBack }) {
 
   async function makeCall() {
     if (!dialNumber.trim()) return;
+    if (!webRtcReady) {
+      showToast('⚠️ TeleCMI WebRTC not connected. Please wait...', true);
+      return;
+    }
+    if (!onWebRtcCall) {
+      showToast('❌ Call function not available', true);
+      return;
+    }
     setCalling(true);
     setCallStatus('calling');
     try {
-      const res = await fetch('/api/telecmi/calls/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ toNumber: dialNumber.trim() }),
-      });
-      const json = await res.json();
-      if (json.success) {
-        setCallStatus('initiated');
-        showToast('📞 Call initiated!');
-      } else {
-        setCallStatus('failed');
-        showToast('❌ ' + (json.error || 'Call failed'), true);
-      }
-    } catch {
+      showToast('📞 Calling ' + dialNumber.trim() + '...');
+      await onWebRtcCall(dialNumber.trim());
+      setCallStatus('initiated');
+    } catch (err) {
       setCallStatus('failed');
-      showToast('❌ Network error', true);
+      showToast('❌ Call failed: ' + (err?.message || 'Unknown error'), true);
     } finally {
       setCalling(false);
-      setTimeout(() => setCallStatus(null), 3000);
+      setTimeout(() => setCallStatus(null), 5000);
     }
   }
 
@@ -177,6 +175,14 @@ export default function CallsPage({ showToast, onBack }) {
         {tab === 'dialer' && (
           <div className={styles.dialerWrap}>
             <div className={styles.dialerCard}>
+              {/* WebRTC Status */}
+              <div className={styles.webrtcStatus}>
+                <div className={`${styles.webrtcDot} ${webRtcReady ? styles.webrtcOnline : styles.webrtcOffline}`} />
+                <span className={styles.webrtcLabel}>
+                  {webRtcReady ? 'Softphone Ready' : 'Softphone Connecting...'}
+                </span>
+              </div>
+
               {/* Number display */}
               <div className={styles.dialDisplay}>
                 <input
@@ -273,52 +279,96 @@ export default function CallsPage({ showToast, onBack }) {
               ) : callLogs.length === 0 ? (
                 <div className={styles.centerMsg}>📞 No call logs yet</div>
               ) : (
-                callLogs.map(log => (
-                  <div key={log._id || log.cmiuuid} className={styles.historyItem}>
-                    <div className={styles.historyIcon}>
-                      {log.direction === 'inbound' ? (
-                        log.status === 'answered' ? '📥' : '📵'
-                      ) : (
-                        log.status === 'answered' ? '📤' : '📞'
-                      )}
-                    </div>
-                    <div className={styles.historyInfo}>
-                      <div className={styles.historyTop}>
-                        <span className={styles.historyPhone}>
-                          {log.direction === 'inbound' ? log.from : log.to}
-                        </span>
-                        <span className={styles.historyStatus} style={{
-                          color: log.status === 'answered' ? '#10b981' :
-                                 log.status === 'missed' ? '#ef4444' : '#f59e0b'
-                        }}>
-                          {log.status}
-                        </span>
+                callLogs.map(log => {
+                  const isInbound = log.direction === 'inbound';
+                  const isMissed = log.status === 'missed' || log.status === 'no-answer';
+                  const isAnswered = log.status === 'answered';
+                  const contactNum = isInbound ? log.from : log.to;
+                  const statusColor = isAnswered ? '#10b981' : isMissed ? '#ef4444' : '#f59e0b';
+                  const statusBg = isAnswered ? 'rgba(16,185,129,0.08)' : isMissed ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)';
+                  const hasRecording = log.recorded && log.recording_file;
+                  const isPlaying = playingId === log._id;
+
+                  return (
+                    <div key={log._id || log.cmiuuid} className={styles.historyCard}>
+                      {/* Left icon badge */}
+                      <div className={styles.historyDirBadge} style={{ background: statusBg, color: statusColor }}>
+                        <span>{isInbound ? '↙' : '↗'}</span>
                       </div>
-                      <div className={styles.historyMeta}>
-                        <span>{formatDate(log.createdAt)}</span>
-                        {log.duration > 0 && (
-                          <><span className={styles.dot}>·</span><span>{formatDuration(log.duration)}</span></>
-                        )}
-                        {log.team && (
-                          <><span className={styles.dot}>·</span><span style={{ color: '#8b5cf6' }}>{log.team}</span></>
-                        )}
-                        {log.ivr_name && (
-                          <><span className={styles.dot}>·</span><span>IVR: {log.ivr_name}</span></>
+
+                      <div className={styles.historyBody}>
+                        {/* Top row */}
+                        <div className={styles.historyTop}>
+                          <span className={styles.historyPhone}>{contactNum}</span>
+                          <span className={styles.historyStatusBadge} style={{ background: statusBg, color: statusColor }}>
+                            {log.status}
+                          </span>
+                        </div>
+
+                        {/* Meta row */}
+                        <div className={styles.historyMeta}>
+                          <span className={styles.historyDir}>{isInbound ? 'Incoming' : 'Outgoing'}</span>
+                          <span className={styles.dot}>·</span>
+                          <span>{formatDate(log.createdAt)}</span>
+                          {log.duration > 0 && (
+                            <><span className={styles.dot}>·</span>
+                            <span className={styles.historyDur}>⏱ {formatDuration(log.duration)}</span></>
+                          )}
+                          {log.team && (
+                            <><span className={styles.dot}>·</span>
+                            <span className={styles.historyTeam}>{log.team}</span></>
+                          )}
+                        </div>
+
+                        {/* Extra badges */}
+                        <div className={styles.historyBadges}>
+                          {log.is_voicemail && <span className={styles.vmBadge}>📩 Voicemail</span>}
+                          {log.ivr_name && <span className={styles.ivrBadge}>IVR: {log.ivr_name}</span>}
+                          {log.hangup_reason && <span className={styles.hangupBadge}>{log.hangup_reason.replace('_', ' ')}</span>}
+                        </div>
+
+                        {/* Recording section */}
+                        {hasRecording && (
+                          <div className={styles.historyRecording}>
+                            {isPlaying ? (
+                              <div className={styles.historyAudioWrap}>
+                                <audio
+                                  src={`/api/telecmi/calls/${log._id}/recording-stream`}
+                                  controls
+                                  autoPlay
+                                  className={styles.historyAudio}
+                                  onError={() => setPlayingId(null)}
+                                />
+                                <button className={styles.audioCloseBtn} onClick={() => setPlayingId(null)}>✕</button>
+                              </div>
+                            ) : (
+                              <div className={styles.historyRecActions}>
+                                <div className={styles.recIndicator}>
+                                  <svg width="8" height="8" viewBox="0 0 24 24" fill="#ef4444"><circle cx="12" cy="12" r="12"/></svg>
+                                  Recording
+                                </div>
+                                <div className={styles.recButtonGroup}>
+                                  <button className={styles.histPlayBtn} onClick={() => setPlayingId(log._id)}>
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                    Play
+                                  </button>
+                                  <a
+                                    href={`/api/telecmi/calls/${log._id}/recording-stream`}
+                                    download={`call_${log.cmiuuid || log._id}.mp3`}
+                                    className={styles.histDlBtn}
+                                  >
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    Download
+                                  </a>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
-                    <div className={styles.historyActions}>
-                      {log.recorded && (
-                        playingId === log._id ? (
-                          <RecordingPlayer callId={log._id} onClose={() => setPlayingId(null)} />
-                        ) : (
-                          <button className={styles.playSmall} onClick={() => setPlayingId(log._id)}>▶</button>
-                        )
-                      )}
-                      {log.is_voicemail && <span className={styles.vmBadge}>VM</span>}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

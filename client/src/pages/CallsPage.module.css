@@ -134,6 +134,48 @@
   to { opacity: 1; transform: scale(1); }
 }
 
+/* WebRTC status */
+.webrtcStatus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 14px;
+  background: rgba(16, 185, 129, 0.05);
+  border-radius: 10px;
+  border: 1px solid rgba(16, 185, 129, 0.12);
+  margin-bottom: 16px;
+}
+
+.webrtcDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.webrtcOnline {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+  animation: blink 2s ease infinite;
+}
+
+.webrtcOffline {
+  background: #f59e0b;
+  animation: blink 1s ease infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.webrtcLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
 .dialDisplay {
   display: flex;
   align-items: center;
@@ -392,35 +434,41 @@
 .historyList {
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(16, 185, 129, 0.1);
-  overflow: hidden;
+  gap: 8px;
 }
 
-.historyItem {
+/* Card layout */
+.historyCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  transition: all 0.15s;
+}
+
+.historyCard:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-color: rgba(16, 185, 129, 0.15);
+  transform: translateY(-1px);
+}
+
+.historyDirBadge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-  transition: background 0.15s;
-}
-
-.historyItem:last-child {
-  border-bottom: none;
-}
-
-.historyItem:hover {
-  background: rgba(16, 185, 129, 0.03);
-}
-
-.historyIcon {
-  font-size: 18px;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
   flex-shrink: 0;
 }
 
-.historyInfo {
+.historyBody {
   flex: 1;
   min-width: 0;
 }
@@ -428,40 +476,205 @@
 .historyTop {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  margin-bottom: 3px;
 }
 
 .historyPhone {
-  font-weight: 600;
-  font-size: 14px;
-  color: #064e3b;
+  font-weight: 700;
+  font-size: 15px;
+  color: #0f172a;
   font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.5px;
 }
 
-.historyStatus {
-  font-size: 10px;
+.historyStatusBadge {
+  font-size: 9px;
+  font-weight: 800;
   text-transform: uppercase;
-  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  flex-shrink: 0;
 }
 
 .historyMeta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   font-size: 11px;
   color: #64748b;
-  margin-top: 2px;
+  margin-bottom: 6px;
+}
+
+.historyDir {
+  font-weight: 600;
+  color: #475569;
+}
+
+.historyDur {
+  font-weight: 600;
+  color: #334155;
+}
+
+.historyTeam {
+  color: #8b5cf6;
+  font-weight: 600;
+  background: rgba(139, 92, 246, 0.08);
+  padding: 1px 6px;
+  border-radius: 8px;
 }
 
 .dot {
   opacity: 0.3;
 }
 
-.historyActions {
+.historyBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.vmBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.ivrBadge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.08);
+  color: #6366f1;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.hangupBadge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.1);
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: capitalize;
+  font-style: italic;
+}
+
+/* Recording */
+.historyRecording {
+  padding-top: 8px;
+  border-top: 1px dashed rgba(16, 185, 129, 0.2);
+  margin-top: 4px;
+}
+
+.historyRecActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+}
+
+.recIndicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ef4444;
+  letter-spacing: 0.3px;
+}
+
+.recButtonGroup {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.histPlayBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+}
+
+.histPlayBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+}
+
+.histDlBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  background: rgba(99, 102, 241, 0.06);
+  color: #6366f1;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.histDlBtn:hover {
+  background: rgba(99, 102, 241, 0.12);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+.historyAudioWrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.historyAudio {
+  flex: 1;
+  height: 32px;
+  border-radius: 8px;
+  outline: none;
+}
+
+.audioCloseBtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  background: rgba(239, 68, 68, 0.06);
+  color: #ef4444;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.audioCloseBtn:hover {
+  background: #ef4444;
+  color: #fff;
+  border-color: #ef4444;
 }
 
 .playSmall {
