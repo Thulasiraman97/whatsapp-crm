@@ -19,11 +19,11 @@ class CallService {
       const direction = payload.direction === 'outbound' ? 'outbound' : 'inbound';
       const contactPhone = direction === 'inbound' ? String(payload.from) : String(payload.to);
 
-      // Determine if voicemail (heuristic: missed + has recording, or ivr contains voicemail)
-      const isVoicemail = (
-        (payload.status !== 'answered' && payload.record === true) ||
-        (payload.ivr_name && payload.ivr_name.toLowerCase().includes('voicemail'))
-      );
+      // Determine voicemail & recording according to TeleCMI Webhook specs
+      const isVoicemail = payload.voicemail === true || (payload.ivr_name && payload.ivr_name.toLowerCase().includes('voicemail'));
+      const recordingFilename = payload.filename || payload.voicename || '';
+      const isRecorded = payload.record === true || !!recordingFilename;
+      const duration = payload.answeredsec || payload.waitedsec || 0;
 
       const callLog = await CallLog.create({
         cmiuuid: payload.cmiuuid,
@@ -39,10 +39,10 @@ class CallService {
         team: payload.team || '',
         user: payload.user || '',
         leg: payload.leg || '',
-        duration: payload.answeredsec || 0,
+        duration: duration,
         hangup_reason: payload.hangup_reason || '',
-        recorded: payload.record === true,
-        recording_file: payload.filename || '',
+        recorded: isRecorded,
+        recording_file: recordingFilename,
         is_voicemail: isVoicemail,
         contact_phone: contactPhone,
         agent_telecmi_id: payload.user || '',

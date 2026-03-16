@@ -59,10 +59,17 @@ router.get('/contacts/:phone/calls', async (req, res) => {
 /** POST /api/telecmi/calls/start — initiate a click-to-call */
 router.post('/calls/start', async (req, res) => {
   try {
-    const { agentUserId, toNumber, contactId, customData } = req.body;
+    const { agentUserId, toNumber, contactId, customData, webrtcOnly } = req.body;
     if (!toNumber) {
       return res.status(400).json({ success: false, error: 'toNumber is required' });
     }
+    
+    // If frontend is handling WebRTC directly, skip backend phone bridge
+    if (webrtcOnly) {
+      logger.info('📞 WebRTC call initiated by frontend', { agentUserId, toNumber });
+      return res.json({ success: true, message: 'WebRTC logged' });
+    }
+
     const result = await telecmiClient.clickToCall(agentUserId, toNumber, customData || {});
     res.json({ success: true, data: result });
   } catch (err) {

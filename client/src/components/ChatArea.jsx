@@ -7,7 +7,7 @@ import styles from './ChatArea.module.css';
 // Use global lamejs loaded from CDN to avoid ES Module strict-mode `MPEGMode is not defined` error
 const lamejs = window.lamejs;
 
-export default function ChatArea({ phone, lead, messages, loadingMessages, onRefresh, showToast, onWebRtcCall, webRtcReady }) {
+export default function ChatArea({ phone, lead, messages, loadingMessages, onRefresh, showToast, onWebRtcCall, webRtcReady, agentId }) {
     const [replyText, setReplyText] = useState('');
     const [selectedFile, setSelectedFile] = useState(null);
     const [filePreview, setFilePreview] = useState(null);
@@ -276,25 +276,32 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
     }
 
     async function handleClickToCall() {
-        if (callInProgress) return;
         if (!webRtcReady) {
-            showToast('⚠️ WebRTC not ready — please wait for agent login', true);
+            showToast('⚠️ WebRTC not ready. Please check agent login.', true);
             return;
         }
-        setCallInProgress(true);
+        if (callInProgress) return;
+        
         try {
-            const res = await fetch('/api/telecmi/calls/start', {
+            setCallInProgress(true);
+            showToast('📞 Connecting call to ' + phone + '...');
+            
+            // Initiate browser-based WebRTC call
+            await onWebRtcCall(phone);
+            
+            // Let the backend know we initiated a WebRTC call (for logs/tracking)
+            fetch('/api/telecmi/calls/start', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ toNumber: phone }),
-            });
-            const json = await res.json();
-            if (!json.success) {
-                showToast('❌ ' + (json.error || 'Call failed'), true);
-            }
-            // No success toast — the ActiveCallBar overlay shows the call status
+                body: JSON.stringify({
+                    toNumber: phone,
+                    agentUserId: agentId,
+                    webrtcOnly: true 
+                })
+            }).catch(() => {});
+            
         } catch {
-            showToast('❌ Network error', true);
+            showToast('❌ Failed to start call', true);
         } finally {
             setTimeout(() => setCallInProgress(false), 3000);
         }
