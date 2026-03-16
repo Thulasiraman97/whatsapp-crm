@@ -37,6 +37,7 @@ export default function RecordingPlayer({ callId, onClose }) {
     return (
       <div className={styles.player}>
         <span className={styles.error}>{error}</span>
+        <a href={audioSrc} target="_blank" rel="noreferrer" className={styles.retryLink}>Open direct</a>
         {onClose && <button className={styles.closeBtn} onClick={onClose}>✕</button>}
       </div>
     );

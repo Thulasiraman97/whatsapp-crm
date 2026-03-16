@@ -130,17 +130,28 @@ export default function CallPanel({ phone, onClose }) {
               </div>
 
               {/* Recording player */}
-              {log.recorded && (
-                <div className={styles.recording}>
+              {log.recorded && log.recording_file && (
+                <div className={styles.recordingSection}>
                   {playingId === log._id ? (
                     <RecordingPlayer callId={log._id} onClose={() => setPlayingId(null)} />
                   ) : (
-                    <button
-                      className={styles.playBtn}
-                      onClick={() => setPlayingId(log._id)}
-                    >
-                      ▶ Play Recording
-                    </button>
+                    <div className={styles.recordingControls}>
+                      <button
+                        className={styles.playBtn}
+                        onClick={() => setPlayingId(log._id)}
+                      >
+                        ▶ Play
+                      </button>
+                      <a 
+                        href={`/api/telecmi/calls/${log._id}/recording-stream`} 
+                        download={`call_recording_${log.cmiuuid}.mp3`}
+                        className={styles.downloadLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        ⬇ Download
+                      </a>
+                    </div>
                   )}
                 </div>
               )}

@@ -67,8 +67,19 @@ class RecordingService {
     }
 
     const playUrl = this.buildPlayUrl(callLog.recording_file);
+    logger.info('🎬 Proxying recording request', { callLogId, playUrl });
+
     try {
-      const response = await axios.get(playUrl, { responseType: 'stream' });
+      const response = await axios.get(playUrl, { 
+        responseType: 'stream',
+        timeout: 10000,
+        headers: { 'Accept': '*/*' }
+      });
+
+      logger.info('🎬 TeleCMI recording response', { 
+        status: response.status, 
+        headers: response.headers 
+      });
 
       res.setHeader('Content-Type', response.headers['content-type'] || 'audio/mpeg');
       if (response.headers['content-length']) {
@@ -77,9 +88,21 @@ class RecordingService {
       res.setHeader('Accept-Ranges', 'bytes');
 
       response.data.pipe(res);
+      
+      response.data.on('error', (err) => {
+        logger.error('🎬 Stream pipe error', { error: err.message });
+      });
     } catch (err) {
-      logger.error('Recording proxy error', { error: err.message, callLogId });
-      res.status(502).json({ error: 'Failed to stream recording from TeleCMI' });
+      logger.error('🎬 Recording proxy error', { 
+        error: err.message, 
+        status: err.response?.status,
+        data: err.response?.data,
+        callLogId 
+      });
+      res.status(err.response?.status || 502).json({ 
+        error: 'Failed to stream recording from TeleCMI',
+        detail: err.message 
+      });
     }
   }
 }
