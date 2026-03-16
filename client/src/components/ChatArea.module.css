@@ -4,8 +4,10 @@
     flex-direction: column;
     background: transparent;
     min-width: 0;
+    min-height: 0;
     position: relative;
-    overflow: hidden;
+    overflow: clip;
+    height: 100%;
 }
 
 /* Subtle dot grid */
@@ -206,12 +208,13 @@
     transform: translateY(-1px);
 }
 
-/* Messages — must scroll, header stays fixed above */
+/* Messages — independent scroll container */
 .messages {
     position: relative;
     z-index: 1;
     flex: 1;
     min-height: 0;
+    height: 0;            /* force flex child to shrink */
     overflow-y: auto;
     overflow-x: hidden;
     padding: 24px 28px;

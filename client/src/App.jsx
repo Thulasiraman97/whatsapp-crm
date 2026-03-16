@@ -13,6 +13,7 @@ import ActiveCallBar from './components/ActiveCallBar';
 import TelecmiLoginModal from './components/TelecmiLoginModal';
 import { usePiopiy } from './hooks/usePiopiy';
 import { useToast } from './hooks/useToast';
+import { useSocket } from './hooks/useSocket';
 import styles from './App.module.css';
 
 export default function App() {
@@ -53,6 +54,24 @@ export default function App() {
 
   const pollConvsTimer = useRef(null);
   const pollMsgTimer = useRef(null);
+  const activePhoneRef = useRef(activePhone);
+
+  // Keep ref in sync so socket callbacks always see latest activePhone
+  useEffect(() => { activePhoneRef.current = activePhone; }, [activePhone]);
+
+  // Socket.IO — drives real-time updates so polling is just a fallback
+  const { on } = useSocket();
+  useEffect(() => {
+    const unsub1 = on('whatsapp:message', () => {
+      loadConversations();
+      if (activePhoneRef.current) loadMessages(activePhoneRef.current);
+    });
+    const unsub2 = on('whatsapp:sent', () => {
+      loadConversations();
+      if (activePhoneRef.current) loadMessages(activePhoneRef.current);
+    });
+    return () => { unsub1(); unsub2(); };
+  }, [on, loadConversations, loadMessages]);
 
   // ─── Play Sound Logic ─────────────────────────────
   const playNotificationSound = useCallback(() => {
@@ -100,10 +119,11 @@ export default function App() {
     } catch { /* silent */ }
   }, []);
 
-  // ─── Initial conversations + 30s poll ─────────────
+  // ─── Initial conversations + 30s poll (socket handles real-time) ─────────
   useEffect(() => {
     loadConversations();
-    pollConvsTimer.current = setInterval(loadConversations, 10000); // 10s is better for whatsapp-like feel
+    // Poll every 30s as fallback — socket.io handles instant updates
+    pollConvsTimer.current = setInterval(loadConversations, 30000);
     return () => clearInterval(pollConvsTimer.current);
   }, [loadConversations]);
 
@@ -117,13 +137,14 @@ export default function App() {
     prevUnreadRef.current = totalUnread;
   }, [conversations, soundEnabled, playNotificationSound]);
 
-  // ─── Active phone → start messages poll ───────────
+  // ─── Active phone → load messages once, socket updates in real-time ──────
   useEffect(() => {
     clearInterval(pollMsgTimer.current);
     if (!activePhone) return;
     setLoadingMessages(true);
     loadMessages(activePhone).finally(() => setLoadingMessages(false));
-    pollMsgTimer.current = setInterval(() => loadMessages(activePhone), 10000);
+    // Poll every 60s as fallback only — avoid hammering the API
+    pollMsgTimer.current = setInterval(() => loadMessages(activePhone), 60000);
     return () => clearInterval(pollMsgTimer.current);
   }, [activePhone, loadMessages]);
 
