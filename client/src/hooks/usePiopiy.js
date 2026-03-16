@@ -4,6 +4,7 @@ import PIOPIY from 'piopiyjs';
 export function usePiopiy(userId, password) {
   const [callState, setCallState] = useState(null);
   const [isReady, setIsReady] = useState(false);
+  const [loginError, setLoginError] = useState(null);
   const piopiyRef = useRef(null);
   const mountedRef = useRef(false); // guard against Strict Mode double-mount
 
@@ -17,18 +18,29 @@ export function usePiopiy(userId, password) {
     // Initialize PIOPIY WebRTC
     const piopiy = new PIOPIY({
       name: 'WeLe Agent',
-      debug: false,   // turn off verbose SIP logs in console
+      debug: true,   // enabled for troubleshooting — set false in production
       autoplay: true,
       ringTime: 60,
     });
 
     piopiyRef.current = piopiy;
 
+    // Use India SBC — account is India-based (WeLe IntelliTech Private Ltd)
     piopiy.login(userId, password, 'sbcind.telecmi.com');
 
     piopiy.on('login', (obj) => {
       console.log('[PIOPIY] Login result:', obj);
-      if (obj.code === 200) setIsReady(true);
+      if (obj.code === 200) {
+        setIsReady(true);
+        setLoginError(null);
+        console.log('[PIOPIY] ✅ Logged in successfully as:', userId);
+      }
+    });
+
+    piopiy.on('loginFailed', (obj) => {
+      console.error('[PIOPIY] ❌ Login failed:', obj);
+      setLoginError(obj?.status || 'Login failed — check Agent ID & Password');
+      setIsReady(false);
     });
 
     piopiy.on('inComingCall', (obj) => {
@@ -41,8 +53,26 @@ export function usePiopiy(userId, password) {
       });
     });
 
-    piopiy.on('ringing', () => {
-      setCallState(prev => prev ? { ...prev, status: 'ringing' } : null);
+    piopiy.on('trying', (obj) => {
+      console.log('[PIOPIY] Trying call...', obj);
+      if (!callState) {
+        setCallState({
+          status: 'ringing',
+          number: obj.to || 'Unknown',
+          direction: 'outbound',
+          callId: obj.call_id,
+        });
+      }
+    });
+
+    piopiy.on('ringing', (obj) => {
+      console.log('[PIOPIY] Ringing...', obj);
+      setCallState(prev => prev ? { ...prev, status: 'ringing' } : {
+        status: 'ringing',
+        number: obj.to || obj.from || 'Unknown',
+        direction: obj.type === 'incoming' ? 'inbound' : 'outbound',
+        callId: obj.call_id,
+      });
     });
 
     piopiy.on('answered', () => {
@@ -88,8 +118,14 @@ export function usePiopiy(userId, password) {
       normalized = '91' + normalized;
     }
     console.log('[PIOPIY] Calling:', normalized);
-    setCallState({ status: 'ringing', number: normalized, direction: 'outbound' });
-    piopiyRef.current.call(normalized, {});
+    
+    // Let the SDK 'trying' event update the UI state instead of forcing it here.
+    // If we force it, it masks silent crashes in the Piopiy SDK.
+    try {
+      piopiyRef.current.call(normalized);
+    } catch (err) {
+      console.error('[PIOPIY] Exception while calling:', err);
+    }
   }, []);
 
   const answerCall  = useCallback(() => piopiyRef.current?.answer?.(), []);
@@ -102,7 +138,7 @@ export function usePiopiy(userId, password) {
   const sendDtmf    = useCallback((tone) => piopiyRef.current?.sendDtmf?.(tone), []);
 
   return {
-    callState, isReady,
+    callState, isReady, loginError,
     makeCall, answerCall, rejectCall, endCall,
     muteCall, unMuteCall, holdCall, unHoldCall, sendDtmf,
   };

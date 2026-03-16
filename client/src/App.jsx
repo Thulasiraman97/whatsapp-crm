@@ -33,16 +33,23 @@ export default function App() {
   const prevUnreadRef = useRef(0);
 
   // TeleCMI / PIOPIY WebRTC State
-  const [agentCreds, setAgentCreds] = useState(() => {
-    const saved = localStorage.getItem('telecmi_agent_creds');
-    return saved ? JSON.parse(saved) : null;
+  const [agentCreds, setAgentCreds] = useState({
+    agentId: '5002_33337587',
+    password: 'Welcome@123'
   });
-  const [showAgentLogin, setShowAgentLogin] = useState(!agentCreds);
+  const [showAgentLogin, setShowAgentLogin] = useState(false);
 
   const {
-    callState, isReady, makeCall, answerCall, rejectCall, endCall, 
+    callState, isReady, loginError, makeCall, answerCall, rejectCall, endCall, 
     muteCall, unMuteCall, holdCall, unHoldCall, sendDtmf
   } = usePiopiy(agentCreds?.agentId, agentCreds?.password);
+
+  // Still show a toast if login fails, but don't show the modal anymore
+  useEffect(() => {
+    if (loginError) {
+      showToast('❌ TeleCMI login failed: ' + loginError, true);
+    }
+  }, [loginError]);
 
   const pollConvsTimer = useRef(null);
   const pollMsgTimer = useRef(null);
@@ -207,6 +214,7 @@ export default function App() {
                 showToast={showToast}
                 onWebRtcCall={makeCall}
                 webRtcReady={isReady}
+                agentId={agentCreds?.agentId}
               />
             ) : (
               <div className={styles.chatAreaEmpty}><EmptyState /></div>
@@ -239,12 +247,13 @@ export default function App() {
       {showAgentLogin && (
         <TelecmiLoginModal 
           onClose={() => setShowAgentLogin(false)} 
+          errorMessage={loginError}
           onLogin={(id, pass) => {
             const creds = { agentId: id, password: pass };
             localStorage.setItem('telecmi_agent_creds', JSON.stringify(creds));
             setAgentCreds(creds);
             setShowAgentLogin(false);
-            showToast('✅ Connecting TeleCMI WebRTC...');
+            showToast('⏳ Connecting TeleCMI WebRTC...');
           }} 
         />
       )}
@@ -260,7 +269,6 @@ export default function App() {
         showToast={showToast}
         onTransfer={(num) => showToast('Transfer feature: ' + num)}
       />
-
       <Toast message={toast.message} isError={toast.isError} visible={toast.visible} />
     </div>
   );

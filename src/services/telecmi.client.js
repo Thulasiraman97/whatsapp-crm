@@ -34,13 +34,12 @@ class TeleCMIClient {
         user_id: agentUserId || this.userId,
         secret: this.secret,
         to: Number(normalized),
-        extra_params: { crm: true, ...extraParams },
-        webrtc: true,
-        followme: false,
+        // Dial the agent's mobile first, then bridge to customer
+        from: Number(process.env.TELECMI_AGENT_MOBILE || 919897777667),
         callerid: Number(this.callerId),
       };
 
-      logger.info('📞 TeleCMI Click-to-Call request', { agentUserId, toNumber: normalized });
+      logger.info('📞 TeleCMI Click-to-Call request', { payload });
 
       const res = await axios.post(`${TELECMI_REST_BASE}/webrtc/click2call`, payload, {
         headers: { 'Content-Type': 'application/json' },
