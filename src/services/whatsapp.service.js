@@ -255,6 +255,10 @@ class WhatsAppService {
                     const headerComponent = t.components?.find(c => c.type === 'HEADER');
                     const headerFormat = headerComponent?.format || null; // 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'TEXT' | null
 
+                    // ── Buttons ──────────────────────────────────────
+                    const buttonsComponent = t.components?.find(c => c.type === 'BUTTONS');
+                    const buttons = buttonsComponent?.buttons || [];
+
                     return {
                         id: String(i + 1),
                         name: t.name,
@@ -263,6 +267,7 @@ class WhatsAppService {
                         variables,
                         headerFormat,   // null = no header, 'IMAGE' = needs image URL
                         preview: bodyText,
+                        buttons,
                     };
                 });
 

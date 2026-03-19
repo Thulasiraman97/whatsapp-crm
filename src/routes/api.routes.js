@@ -448,42 +448,53 @@ router.post('/send-message', async (req, res) => {
         }
         const waMessageId = result?.messages?.[0]?.id || null;
 
-        // Create meaningful content for template messages
+        // Fetch templates to construct proper content display
         let content = message;
+        let metadata = { manual: true, sent_by: 'agent', template_name };
+        
         if (template_name) {
-            content = `[Template sent: ${template_name}]`;
-            // Add variable information if available
-            if (components && components.length > 0) {
-                const variableInfo = [];
-                components.forEach(component => {
-                    if (component.type === 'body' && component.parameters) {
-                        component.parameters.forEach(param => {
+            const allTemplates = await whatsappService.getTemplates();
+            const templateInfo = allTemplates.find(t => t.name === template_name);
+            
+            if (templateInfo) {
+                // Determine text body
+                content = templateInfo.preview || `[Template: ${template_name}]`;
+                
+                // Add buttons
+                if (templateInfo.buttons && templateInfo.buttons.length > 0) {
+                    metadata.template_buttons = templateInfo.buttons;
+                }
+                
+                metadata.template_header_format = templateInfo.headerFormat;
+
+                // Parse user-provided components
+                if (components && components.length > 0) {
+                    // Substitute variables in body
+                    const bodyComponent = components.find(c => c.type === 'body');
+                    if (bodyComponent && bodyComponent.parameters) {
+                        bodyComponent.parameters.forEach((param, idx) => {
                             if (param.type === 'text') {
-                                variableInfo.push(`${param.text}`);
+                                // Meta replaces {{1}}, {{2}}...
+                                content = content.replace(new RegExp(`\\{\\{${idx + 1}\\}\\}`, 'g'), param.text);
                             }
                         });
                     }
-                });
-                if (variableInfo.length > 0) {
-                    content += `\nVariables: ${variableInfo.join(' | ')}`;
-                }
-            }
-            // Add header information if present
-            if (components && components.length > 0) {
-                components.forEach(component => {
-                    if (component.type === 'header') {
-                        if (component.parameters && component.parameters.length > 0) {
-                            const header = component.parameters[0];
-                            if (header.type === 'image') {
-                                content += `\n[Header: IMAGE]`;
-                            } else if (header.type === 'video') {
-                                content += `\n[Header: VIDEO]`;
-                            } else if (header.type === 'document') {
-                                content += `\n[Header: DOCUMENT]`;
-                            }
+                    
+                    // Extract header image/video URL if provided by the user
+                    const headerComponent = components.find(c => c.type === 'header');
+                    if (headerComponent && headerComponent.parameters && headerComponent.parameters.length > 0) {
+                        const hParam = headerComponent.parameters[0];
+                        if (hParam.type === 'image' && hParam.image?.link) {
+                            metadata.template_header_url = hParam.image.link;
+                        } else if (hParam.type === 'video' && hParam.video?.link) {
+                            metadata.template_header_url = hParam.video.link;
+                        } else if (hParam.type === 'document' && hParam.document?.link) {
+                            metadata.template_header_url = hParam.document.link;
                         }
                     }
-                });
+                }
+            } else {
+                content = `[Template: ${template_name}]`;
             }
         }
 
@@ -494,7 +505,7 @@ router.post('/send-message', async (req, res) => {
             message_type: template_name ? 'template' : 'text',
             message_id: waMessageId,
             delivery_status: 'sent',
-            metadata: { manual: true, sent_by: 'agent', template_name }
+            metadata: metadata,
         });
         conversation.last_message_at = new Date();
         await conversation.save();

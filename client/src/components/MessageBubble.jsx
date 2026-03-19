@@ -193,7 +193,7 @@ export default function MessageBubble({ msg, prevMsg }) {
         // ── Template ───────────────────────────────────────
         if (mt === 'template') {
             const templateName = msg.metadata?.template_name || 'Template';
-            // Strip internal brackets from content for a cleaner display
+            // Strip internal brackets from content for a cleaner display (for backwards compat)
             const displayContent = msg.content
                 ?.replace(/\[Template sent: [^\]]+\]/g, '')
                 ?.replace(/\[Bulk Template: [^\]]+\]/g, '')
@@ -201,6 +201,11 @@ export default function MessageBubble({ msg, prevMsg }) {
                 ?.replace(/Campaign ID: \S+/g, '')
                 ?.replace(/Variables: /g, '')
                 ?.trim();
+                
+            const headerFormat = msg.metadata?.template_header_format;
+            const headerUrl = msg.metadata?.template_header_url;
+            const buttons = msg.metadata?.template_buttons || [];
+
             return (
                 <div className={styles.templateCard}>
                     <div className={styles.templateHeader}>
@@ -208,8 +213,52 @@ export default function MessageBubble({ msg, prevMsg }) {
                         <span>Template</span>
                         <span className={styles.templateName}>{templateName}</span>
                     </div>
-                    {displayContent && (
-                        <div className={styles.templateBody}>{displayContent}</div>
+                    {/* Header Media */}
+                    {(headerFormat === 'IMAGE' || (!headerFormat && headerUrl?.match(/\.(jpeg|jpg|png|gif)$/i))) && headerUrl && (
+                        <div style={{ width: '100%', marginBottom: '8px', borderRadius: '6px', overflow: 'hidden', background: '#f8fafc' }}>
+                            <img src={headerUrl} alt="Header" style={{ width: '100%', display: 'block', objectFit: 'cover', maxHeight: '200px' }} />
+                        </div>
+                    )}
+                    {(headerFormat === 'VIDEO' || (!headerFormat && headerUrl?.match(/\.(mp4|mov|webm)$/i))) && headerUrl && (
+                        <div style={{ width: '100%', marginBottom: '8px', borderRadius: '6px', overflow: 'hidden', background: '#000' }}>
+                            <video src={headerUrl} controls style={{ width: '100%', display: 'block', maxHeight: '200px' }} />
+                        </div>
+                    )}
+                    {/* Document Header fallback */}
+                    {headerFormat === 'DOCUMENT' && headerUrl && (
+                        <div style={{ marginBottom: '8px', padding: '8px', background: '#f1f5f9', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span>📄</span> <a href={headerUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0ea5e9', textDecoration: 'none', fontSize: '13px' }}>View attached document</a>
+                        </div>
+                    )}
+                    
+                    {/* Text Body */}
+                    {displayContent ? (
+                        <div className={styles.templateBody} style={{ whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>{displayContent}</div>
+                    ) : (
+                        <div className={styles.templateBody} style={{ color: '#888', fontStyle: 'italic', fontSize: '13px' }}>[Media / No body text]</div>
+                    )}
+                    
+                    {/* Action Buttons */}
+                    {buttons.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '12px' }}>
+                            {buttons.map((btn, idx) => (
+                                <div key={idx} style={{
+                                    padding: '8px', 
+                                    background: '#f8fafc', 
+                                    border: '1px solid #e2e8f0', 
+                                    borderRadius: '6px', 
+                                    color: '#0284c7', 
+                                    fontWeight: '500', 
+                                    fontSize: '13px',
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    alignItems: 'center',
+                                    gap: '6px'
+                                }}>
+                                    {btn.type === 'URL' ? '🔗' : btn.type === 'PHONE_NUMBER' ? '📞' : '↩️'} {btn.text}
+                                </div>
+                            ))}
+                        </div>
                     )}
                 </div>
             );
