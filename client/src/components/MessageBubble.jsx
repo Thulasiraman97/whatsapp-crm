@@ -1,6 +1,16 @@
 import { formatDate, formatMsgTime } from '../utils/helpers';
 import styles from './MessageBubble.module.css';
 
+/* ─── Resolve media URL (handles relative /api/uploads paths) ────── */
+function resolveMediaUrl(url) {
+    if (!url) return null;
+    // Absolute URLs: return as-is
+    if (url.startsWith('http')) return url;
+    // Relative path like /api/uploads/... — Vite proxy forwards to backend at :3000
+    // In production, Express serves both frontend + uploads so it works too
+    return url;
+}
+
 /* ─── WhatsApp-style delivery ticks ─────────────────── */
 function MessageTicks({ status }) {
     // If status is undefined (legacy messages), default to 'read' ticks
@@ -76,48 +86,144 @@ export default function MessageBubble({ msg, prevMsg }) {
     const mt = msg.message_type;
 
     function renderContent() {
-        if (mt === 'image') return (
-            <div className={styles.mediaContent}>
-                <div className={styles.mediaThumb}>🖼️</div>
-                <div><div className={styles.mediaType}>Image</div>
-                    {msg.content && !msg.content.startsWith('[') && <div className={styles.mediaCaption}>{msg.content}</div>}
+        // ── Image ──────────────────────────────────────────
+        if (mt === 'image') {
+            const src = resolveMediaUrl(msg.metadata?.media_url);
+            if (src) {
+                return (
+                    <div className={styles.mediaContent} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                        <img
+                            src={src}
+                            alt={msg.metadata?.filename || 'Image'}
+                            className={styles.mediaImage}
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                        {msg.content && !msg.content.startsWith('[') && (
+                            <div className={styles.mediaCaption}>{msg.content}</div>
+                        )}
+                    </div>
+                );
+            }
+            return (
+                <div className={styles.mediaContent}>
+                    <div className={styles.mediaThumb}>🖼️</div>
+                    <div>
+                        <div className={styles.mediaType}>Image</div>
+                        {msg.metadata?.filename && <div className={styles.mediaCaption}>{msg.metadata.filename}</div>}
+                        {msg.content && !msg.content.startsWith('[') && <div className={styles.mediaCaption}>{msg.content}</div>}
+                    </div>
                 </div>
-            </div>
-        );
-        if (mt === 'video') return (
-            <div className={styles.mediaContent}>
-                <div className={styles.mediaThumb}>🎥</div>
-                <div><div className={styles.mediaType}>Video</div>
-                    {msg.content && !msg.content.startsWith('[') && <div className={styles.mediaCaption}>{msg.content}</div>}
+            );
+        }
+
+        // ── Video ──────────────────────────────────────────
+        if (mt === 'video') {
+            const src = resolveMediaUrl(msg.metadata?.media_url);
+            if (src) {
+                return (
+                    <div className={styles.mediaContent} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                        <video src={src} controls className={styles.mediaVideo} />
+                        {msg.content && !msg.content.startsWith('[') && (
+                            <div className={styles.mediaCaption}>{msg.content}</div>
+                        )}
+                    </div>
+                );
+            }
+            return (
+                <div className={styles.mediaContent}>
+                    <div className={styles.mediaThumb}>🎥</div>
+                    <div>
+                        <div className={styles.mediaType}>Video</div>
+                        {msg.metadata?.filename && <div className={styles.mediaCaption}>{msg.metadata.filename}</div>}
+                    </div>
                 </div>
-            </div>
-        );
-        if (mt === 'audio') return (
-            <div className={styles.mediaContent}>
-                <div className={styles.mediaThumb}>🎵</div>
-                <div>
-                    <div className={styles.mediaType}>Audio message</div>
-                    {msg.metadata?.media_url && (
-                        <audio src={msg.metadata.media_url} controls controlsList="nodownload" style={{ height: '28px', width: '200px', marginTop: '4px' }} />
+            );
+        }
+
+        // ── Audio ──────────────────────────────────────────
+        if (mt === 'audio') {
+            const src = resolveMediaUrl(msg.metadata?.media_url);
+            return (
+                <div className={styles.mediaContent} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className={styles.mediaThumb}>🎵</div>
+                        <div className={styles.mediaType}>Audio message</div>
+                    </div>
+                    {src ? (
+                        <audio
+                            src={src}
+                            controls
+                            controlsList="nodownload"
+                            style={{ height: '36px', width: '220px', marginTop: '2px' }}
+                        />
+                    ) : (
+                        <div className={styles.mediaCaption}>Audio not available for preview</div>
                     )}
                 </div>
-            </div>
-        );
-        if (mt === 'document') return (
-            <div className={styles.mediaContent}>
-                <div className={styles.mediaThumb}>📄</div>
-                <div>
-                    <div className={styles.mediaType}>Document</div>
-                    <div className={styles.mediaCaption}>{msg.metadata?.filename || msg.content || 'File'}</div>
+            );
+        }
+
+        // ── Document ───────────────────────────────────────
+        if (mt === 'document') {
+            const src = resolveMediaUrl(msg.metadata?.media_url);
+            const filename = msg.metadata?.filename || msg.content || 'File';
+            return (
+                <div className={styles.mediaContent}>
+                    <div className={styles.mediaThumb}>📄</div>
+                    <div>
+                        <div className={styles.mediaType}>Document</div>
+                        {src ? (
+                            <a
+                                href={src}
+                                target="_blank"
+                                rel="noreferrer"
+                                download={filename}
+                                className={styles.mediaDocumentLink}
+                            >
+                                {filename}
+                            </a>
+                        ) : (
+                            <div className={styles.mediaCaption}>{filename}</div>
+                        )}
+                    </div>
                 </div>
-            </div>
-        );
+            );
+        }
+
+        // ── Template ───────────────────────────────────────
+        if (mt === 'template') {
+            const templateName = msg.metadata?.template_name || 'Template';
+            // Strip internal brackets from content for a cleaner display
+            const displayContent = msg.content
+                ?.replace(/\[Template sent: [^\]]+\]/g, '')
+                ?.replace(/\[Bulk Template: [^\]]+\]/g, '')
+                ?.replace(/\[Bulk Send\]/g, '')
+                ?.replace(/Campaign ID: \S+/g, '')
+                ?.replace(/Variables: /g, '')
+                ?.trim();
+            return (
+                <div className={styles.templateCard}>
+                    <div className={styles.templateHeader}>
+                        <span>📋</span>
+                        <span>Template</span>
+                        <span className={styles.templateName}>{templateName}</span>
+                    </div>
+                    {displayContent && (
+                        <div className={styles.templateBody}>{displayContent}</div>
+                    )}
+                </div>
+            );
+        }
+
+        // ── Interactive ────────────────────────────────────
         if (mt === 'interactive') return (
             <div className={styles.mediaContent}>
                 <div className={styles.mediaThumb}>🔘</div>
                 <div className={styles.mediaType}>{msg.content || 'Button reply'}</div>
             </div>
         );
+
+        // ── Default: text ──────────────────────────────────
         return <span dangerouslySetInnerHTML={{ __html: msg.content?.replace(/\n/g, '<br>') || '' }} />;
     }
 

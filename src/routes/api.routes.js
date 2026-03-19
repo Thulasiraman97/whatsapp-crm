@@ -228,9 +228,19 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                             status: 'active',
                         });
                     }
+
+                    // Create meaningful content for bulk template messages
+                    let bulkContent = `[Bulk Template: ${template_name}]`;
+                    // Note: In bulk send, we don't have easy access to the variable values per recipient
+                    // but we know it's a bulk operation
+                    bulkContent += `\n[Bulk Send]`;
+                    if (campaign._id) {
+                        bulkContent += `\nCampaign ID: ${campaign._id}`;
+                    }
+
                     conversation.messages.push({
                         role: 'assistant',
-                        content: `[Bulk Template: ${template_name}]`,
+                        content: bulkContent,
                         timestamp: new Date(),
                         message_type: 'template',
                         message_id: messageId,
@@ -437,9 +447,49 @@ router.post('/send-message', async (req, res) => {
             });
         }
         const waMessageId = result?.messages?.[0]?.id || null;
+
+        // Create meaningful content for template messages
+        let content = message;
+        if (template_name) {
+            content = `[Template sent: ${template_name}]`;
+            // Add variable information if available
+            if (components && components.length > 0) {
+                const variableInfo = [];
+                components.forEach(component => {
+                    if (component.type === 'body' && component.parameters) {
+                        component.parameters.forEach(param => {
+                            if (param.type === 'text') {
+                                variableInfo.push(`${param.text}`);
+                            }
+                        });
+                    }
+                });
+                if (variableInfo.length > 0) {
+                    content += `\nVariables: ${variableInfo.join(' | ')}`;
+                }
+            }
+            // Add header information if present
+            if (components && components.length > 0) {
+                components.forEach(component => {
+                    if (component.type === 'header') {
+                        if (component.parameters && component.parameters.length > 0) {
+                            const header = component.parameters[0];
+                            if (header.type === 'image') {
+                                content += `\n[Header: IMAGE]`;
+                            } else if (header.type === 'video') {
+                                content += `\n[Header: VIDEO]`;
+                            } else if (header.type === 'document') {
+                                content += `\n[Header: DOCUMENT]`;
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
         conversation.messages.push({
             role: 'assistant',
-            content: template_name ? `[Template sent: ${template_name}]` : message,
+            content: content,
             timestamp: new Date(),
             message_type: template_name ? 'template' : 'text',
             message_id: waMessageId,

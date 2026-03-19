@@ -50,3 +50,7 @@ Thumbs.db
 *.flv
 *.mov
 *.wmv
+
+# Uploaded Files & Temporary Scratches
+public/uploads/
+tmp/

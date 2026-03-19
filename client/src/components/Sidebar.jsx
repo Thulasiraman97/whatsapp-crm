@@ -66,10 +66,26 @@ export default function Sidebar({ conversations, loading, activePhone, onSelect,
 
 function ConvItem({ conv, active, onClick, index }) {
     const lastMsg = conv.last_message?.content || 'No messages';
-    const isMedia = conv.last_message?.message_type && conv.last_message.message_type !== 'text';
+    const msgType = conv.last_message?.message_type;
+
+    // Human-readable preview labels for each media / special type
+    const mediaLabels = {
+        image: '📷 Image',
+        video: '🎥 Video',
+        audio: '🎵 Voice message',
+        document: '📄 Document',
+        template: '📋 Template message',
+        interactive: '🔘 Interactive',
+        reaction: '😊 Reaction',
+    };
+
+    const isMedia = msgType && msgType !== 'text';
     const preview = isMedia
-        ? `📎 ${conv.last_message.message_type}`
-        : lastMsg.length > 38 ? lastMsg.slice(0, 35) + '…' : lastMsg;
+        ? mediaLabels[msgType] || `📎 ${msgType}`
+        : lastMsg.replace(/\[Template sent:[^\]]+\]/g, '📋 Template')
+               .replace(/\[Bulk Template:[^\]]+\]/g, '📋 Bulk Template')
+               .replace(/<br>/gi, ' ')
+               .slice(0, 38) + (lastMsg.length > 38 ? '…' : '');
 
     const statusColor = conv.status === 'active' ? '#10b981' : conv.status === 'idle' ? '#f59e0b' : '#475569';
     const initials = conv.phone_number.slice(-4);
@@ -100,7 +116,7 @@ function ConvItem({ conv, active, onClick, index }) {
             {/* Info */}
             <div className={styles.info}>
                 <div className={styles.phone}>{conv.phone_number}</div>
-                <div className={styles.preview}>{preview.replace(/<br>/g, ' ')}</div>
+                <div className={styles.preview}>{preview}</div>
             </div>
 
             {/* Meta */}

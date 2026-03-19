@@ -6,6 +6,7 @@ import config from '../config/index.js';
 import orchestrator from '../services/orchestrator.js';
 import logger from '../utils/logger.js';
 import Conversation from '../models/Conversation.js';
+import axios from 'axios';
 
 const router = Router();
 
@@ -100,7 +101,8 @@ router.post('/webhook', async (req, res) => {
                         case 'document':
                         case 'audio':
                         case 'video':
-                            messageText = message[message.type]?.caption || `[${message.type} received]`;
+                            const media = message[message.type];
+                            messageText = media?.caption || `[${message.type} received]`;
                             break;
                         default:
                             messageText = `[${message.type} message]`;
@@ -117,7 +119,8 @@ router.post('/webhook', async (req, res) => {
 
                     // Process through orchestrator
                     await orchestrator.handleIncomingMessage(
-                        phoneNumber, messageText, message.id, waId, interactiveId, messageType
+                        phoneNumber, messageText, message.id, waId, interactiveId, messageType,
+                        ['image', 'document', 'audio', 'video'].includes(messageType) ? message[message.type] : null
                     );
                 }
             }

@@ -3,6 +3,8 @@
 // Routes messages to Sales AI, RAG AI, FAQ, or Human
 // ============================================
 import { v4 as uuidv4 } from 'uuid';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
 import Conversation from '../models/Conversation.js';
 import llmService from './llm.service.js';
 import ragService from './rag.service.js';
@@ -12,11 +14,18 @@ import schedulerEngine from './scheduler.engine.js';
 import AnalyticsEvent from '../models/AnalyticsEvent.js';
 import config from '../config/index.js';
 import logger from '../utils/logger.js';
+import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
+
+// ESM-compatible __dirname (not available natively in ES modules)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 
 class ConversationOrchestrator {
     // ─── Main message handler ─────────────────────────
-    async handleIncomingMessage(phoneNumber, messageText, messageId, waId, interactiveId = null, messageType = 'text') {
+    async handleIncomingMessage(phoneNumber, messageText, messageId, waId, interactiveId = null, messageType = 'text', media = null) {
         try {
             // Mark as read
             if (messageId) await whatsappService.markAsRead(messageId);
@@ -35,11 +44,87 @@ class ConversationOrchestrator {
             const conversation = await this._getOrCreateSession(phoneNumber, lead._id);
 
             // Always store user message first (before any routing)
-            conversation.messages.push({
-                role: 'user', content: messageText,
-                message_id: messageId, timestamp: new Date(),
+            const messageToStore = {
+                role: 'user',
+                content: messageText,
+                message_id: messageId,
+                timestamp: new Date(),
                 message_type: messageType,
-            });
+            };
+
+            // If this is a media message, process and store the media
+            if (media && media.id && ['image', 'document', 'audio', 'video'].includes(messageType)) {
+                try {
+                    // Step 1: Get the temporary download URL from Meta Graph API
+                    const mediaRes = await axios.get(
+                        `https://graph.facebook.com/${config.whatsapp.apiVersion}/${media.id}`,
+                        {
+                            headers: {
+                                'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+                            },
+                        }
+                    );
+
+                    const downloadUrl = mediaRes.data.url;
+                    logger.info(`📥 Media download URL fetched`, { messageType, mediaId: media.id, downloadUrl });
+
+                    // Step 2: Download the actual binary — MUST include Authorization header
+                    const mediaResponse = await axios.get(downloadUrl, {
+                        responseType: 'arraybuffer',  // use arraybuffer for reliable binary handling
+                        headers: {
+                            'Authorization': `Bearer ${config.whatsapp.accessToken}`,
+                        },
+                        timeout: 30000,
+                    });
+
+                    // Determine file extension from mime type
+                    const mimeType = media.mime_type || mediaResponse.headers['content-type'] || 'application/octet-stream';
+                    let extension = '';
+                    if (mimeType.includes('jpeg') || mimeType.includes('jpg')) extension = '.jpg';
+                    else if (mimeType.includes('png')) extension = '.png';
+                    else if (mimeType.includes('gif')) extension = '.gif';
+                    else if (mimeType.includes('webp')) extension = '.webp';
+                    else if (mimeType.includes('mp4')) extension = '.mp4';
+                    else if (mimeType.includes('mpeg')) extension = '.mp3';
+                    else if (mimeType.includes('ogg')) extension = '.ogg';
+                    else if (mimeType.includes('webm')) extension = '.webm';
+                    else if (mimeType.includes('pdf')) extension = '.pdf';
+                    else if (mimeType.includes('msword') || mimeType.includes('vnd.openxmlformats')) extension = '.docx';
+                    else if (mimeType.includes('vnd.ms-excel') || mimeType.includes('spreadsheet')) extension = '.xlsx';
+
+                    // Generate filename — prefer what WhatsApp told us, otherwise derive from messageId
+                    const fileName = media.filename || `${messageId}${extension}`;
+                    const localFileName = `${Date.now()}_${fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+
+                    // Save to /public/uploads (served by Express static)
+                    // __dirname = src/services  →  ../../public/uploads = <project-root>/public/uploads
+                    const uploadsDir = path.join(__dirname, '../../public/uploads');
+                    if (!fs.existsSync(uploadsDir)) {
+                        fs.mkdirSync(uploadsDir, { recursive: true });
+                    }
+
+                    const filePath = path.join(uploadsDir, localFileName);
+                    fs.writeFileSync(filePath, Buffer.from(mediaResponse.data));
+
+                    logger.info(`✅ Media saved locally`, { filePath, size: mediaResponse.data.byteLength });
+
+                    // Store the relative URL (Vite proxy / Express static both serve /api/uploads/*)
+                    messageToStore.metadata = {
+                        media_url: `/api/uploads/${localFileName}`,
+                        filename: media.filename || fileName,
+                        mime_type: mimeType,
+                    };
+                } catch (mediaError) {
+                    logger.warn(`⚠️ Failed to process ${messageType} media:`, { 
+                        error: mediaError.message,
+                        status: mediaError.response?.status,
+                        data: mediaError.response?.data,
+                    });
+                    // Continue without media — message stored with just text
+                }
+            }
+
+            conversation.messages.push(messageToStore);
             conversation.unread_count = (conversation.unread_count || 0) + 1;
             conversation.last_message_at = new Date();
             await conversation.save();

@@ -205,6 +205,41 @@
     margin-top: 2px;
 }
 
+/* Media elements */
+.mediaImage {
+    max-width: 200px;
+    max-height: 200px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border-subtle);
+}
+
+.mediaVideo {
+    max-width: 200px;
+    max-height: 200px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: #000;
+}
+
+.mediaDocumentLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #3b82f6;
+    text-decoration: none;
+    font-size: 13px;
+    padding: 4px 8px;
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    border-radius: 6px;
+    background: rgba(59, 130, 246, 0.05);
+}
+
+.mediaDocumentLink:hover {
+    background: rgba(59, 130, 246, 0.1);
+    text-decoration: underline;
+}
+
 /* ─── Time Row (timestamp + ticks) ──────────────────── */
 .timeRow {
     display: flex;
@@ -273,4 +308,58 @@
 .tickFailed {
     color: #ef4444;
     filter: drop-shadow(0 0 3px rgba(239, 68, 68, 0.6));
+}
+
+/* ─── Template card ───────────────────────────────────── */
+.templateCard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 160px;
+}
+
+.templateHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #a78bfa;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(167, 139, 250, 0.2);
+}
+
+.templateName {
+    font-size: 10px;
+    background: rgba(167, 139, 250, 0.1);
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    color: #c4b5fd;
+    padding: 1px 7px;
+    border-radius: 8px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.templateBody {
+    font-size: 13px;
+    color: var(--text-primary);
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+/* ─── Bot AI pill ─────────────────────────────────── */
+.botPill {
+    font-size: 9px;
+    background: rgba(16, 185, 129, 0.12);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-weight: 600;
 }
