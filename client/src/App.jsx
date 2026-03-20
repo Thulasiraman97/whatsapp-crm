@@ -9,6 +9,7 @@ import ParticleBackground from './components/ParticleBackground';
 import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
 import CallsPage from './pages/CallsPage';
+import TemplatesPage from './pages/TemplatesPage';
 import ActiveCallBar from './components/ActiveCallBar';
 import TelecmiLoginModal from './components/TelecmiLoginModal';
 import LoginPage from './pages/LoginPage';
@@ -24,7 +25,7 @@ export default function App() {
   const [authPhase, setAuthPhase] = useState('checking'); // 'checking' | 'login' | 'app'
 
   // Page state
-  const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports' | 'calls'
+  const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports' | 'calls' | 'templates'
 
   // Inbox state
   const [conversations, setConversations] = useState([]);
@@ -232,7 +233,7 @@ export default function App() {
       <ParticleBackground />
 
       {/* Navbar shown on dashboard and calls */}
-      {(page === 'dashboard' || page === 'calls') && (
+      {(page === 'dashboard' || page === 'calls' || page === 'templates') && (
         <NavBar activePage={page} onNavigate={setPage} onLogout={handleLogout} />
       )}
 
@@ -240,6 +241,8 @@ export default function App() {
         <Dashboard showToast={showToast} onOpenReports={() => setPage('reports')} />
       ) : page === 'calls' ? (
         <CallsPage showToast={showToast} onBack={() => setPage('dashboard')} onWebRtcCall={makeCall} webRtcReady={isReady} />
+      ) : page === 'templates' ? (
+        <TemplatesPage showToast={showToast} onBack={() => setPage('dashboard')} />
       ) : page === 'reports' ? (
         <>
           <div className={styles.inboxNav} style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 0 32px', background: 'transparent', border: 'none' }}>

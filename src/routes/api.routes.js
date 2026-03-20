@@ -129,6 +129,36 @@ router.get('/templates', async (req, res) => {
     }
 });
 
+router.post('/templates', async (req, res) => {
+    try {
+        const { name, language, category, components } = req.body;
+
+        if (!name || !language || !category || !components) {
+            return res.status(400).json({ success: false, error: 'name, language, category, and components are required' });
+        }
+
+        // Basic validation: name must be lowercase + underscores, max 512 chars
+        if (!/^[a-z0-9_]{1,512}$/.test(name)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Template name must be lowercase with underscores only, no spaces or special characters (max 512 chars)',
+            });
+        }
+
+        // Body component is required
+        const bodyComponent = components.find(c => c.type === 'BODY');
+        if (!bodyComponent || !bodyComponent.text) {
+            return res.status(400).json({ success: false, error: 'A BODY component with text is required' });
+        }
+
+        const result = await whatsappService.createTemplate({ name, language, category, components });
+        res.status(201).json({ success: true, data: result });
+    } catch (err) {
+        const metaError = err.response?.data?.error?.message || err.message;
+        res.status(500).json({ success: false, error: metaError });
+    }
+});
+
 // ═════════════════════════════════════════════════════
 // CAMPAIGNS — Static routes MUST be before /:id routes
 // ═════════════════════════════════════════════════════

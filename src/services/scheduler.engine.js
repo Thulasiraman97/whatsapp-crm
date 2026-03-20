@@ -20,10 +20,10 @@ class SchedulerEngine {
             cron.schedule('* * * * *', () => this.processScheduledEvents())
         );
 
-        // Process follow-ups every 15 minutes
-        this.jobs.push(
-            cron.schedule('*/15 * * * *', () => this.processFollowUps())
-        );
+        // [Disabled] Process follow-ups every 15 minutes
+        // this.jobs.push(
+        //     cron.schedule('*/15 * * * *', () => this.processFollowUps())
+        // );
 
         // Process sales funnel nurturing every hour
         this.jobs.push(

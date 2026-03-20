@@ -193,6 +193,32 @@ class WhatsAppService {
         }
     }
 
+    // ─── Create a new WhatsApp message template ────────────
+    async createTemplate(templateData) {
+        try {
+            const businessAccountId = config.whatsapp.businessAccountId;
+            const apiVersion = config.whatsapp.apiVersion;
+
+            const res = await axios.post(
+                `https://graph.facebook.com/${apiVersion}/${businessAccountId}/message_templates`,
+                templateData,
+                {
+                    params: { access_token: config.whatsapp.accessToken },
+                    headers: { 'Content-Type': 'application/json' },
+                }
+            );
+
+            logger.info('📋 Template created', { name: templateData.name });
+            return res.data;
+        } catch (err) {
+            logger.error('❌ Create template failed', {
+                name: templateData.name,
+                error: err.response?.data || err.message,
+            });
+            throw err;
+        }
+    }
+
     // ─── Mark a message as read ─────────────────────────
     async markAsRead(messageId) {
         try {
