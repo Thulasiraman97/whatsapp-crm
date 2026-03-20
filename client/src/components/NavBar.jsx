@@ -7,7 +7,7 @@ const TABS = [
     { id: 'calls', icon: '☏', label: 'Calls' },
 ];
 
-export default function NavBar({ activePage, onNavigate }) {
+export default function NavBar({ activePage, onNavigate, onLogout }) {
     const [hovered, setHovered] = useState(null);
 
     return (
@@ -52,6 +52,11 @@ export default function NavBar({ activePage, onNavigate }) {
                     <div className={styles.statusRing} />
                     <span>System Online</span>
                 </div>
+                {onLogout && (
+                    <button className={styles.logoutBtn} onClick={onLogout} title="Logout">
+                        ⏻
+                    </button>
+                )}
                 <div className={styles.avatar}>AI</div>
             </div>
         </nav>

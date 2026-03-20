@@ -11,12 +11,19 @@ import Reports from './pages/Reports';
 import CallsPage from './pages/CallsPage';
 import ActiveCallBar from './components/ActiveCallBar';
 import TelecmiLoginModal from './components/TelecmiLoginModal';
+import LoginPage from './pages/LoginPage';
 import { usePiopiy } from './hooks/usePiopiy';
 import { useToast } from './hooks/useToast';
 import { useSocket } from './hooks/useSocket';
 import styles from './App.module.css';
 
+const AUTH_KEY = 'wele_auth';
+
 export default function App() {
+  // ── AUTH STATE ───────────────────────────────────────────────────────
+  const [authPhase, setAuthPhase] = useState('checking'); // 'checking' | 'login' | 'app'
+
+  // Page state
   const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports' | 'calls'
 
   // Inbox state
@@ -41,44 +48,59 @@ export default function App() {
   const [showAgentLogin, setShowAgentLogin] = useState(false);
 
   const {
-    callState, isReady, loginError, makeCall, answerCall, rejectCall, endCall, 
+    callState, isReady, loginError, makeCall, answerCall, rejectCall, endCall,
     muteCall, unMuteCall, holdCall, unHoldCall, sendDtmf
   } = usePiopiy(agentCreds?.agentId, agentCreds?.password);
 
-  // Still show a toast if login fails, but don't show the modal anymore
+  // ── AUTH CHECK ───────────────────────────────────────────────────────
   useEffect(() => {
-    if (loginError) {
-      showToast('❌ TeleCMI login failed: ' + loginError, true);
+    const stored = localStorage.getItem(AUTH_KEY);
+    if (stored) {
+      try {
+        const data = JSON.parse(stored);
+        if (data && data.token) {
+          setIsLoggedIn(true);
+          setAuthPhase('app');
+          return;
+        }
+      } catch {}
     }
-  }, [loginError]);
+    // No auth → go directly to login (skip landing/intro)
+    setAuthPhase('login');
+  }, []);
 
-  const pollConvsTimer = useRef(null);
-  const pollMsgTimer = useRef(null);
-  const activePhoneRef = useRef(null);
+  const handleLogout = () => {
+    localStorage.removeItem(AUTH_KEY);
+    setAuthPhase('login');
+  };
 
-  // ─── Play Sound Logic ─────────────────────────────
+  const handleLoginSuccess = () => {
+    setAuthPhase('app');
+  };
+
+  // ── PLAY SOUND ──────────────────────────────────────────────────────
   const playNotificationSound = useCallback(() => {
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const oscillator = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
-      
+
       oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(500, audioCtx.currentTime); 
-      oscillator.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.1); 
-      
+      oscillator.frequency.setValueAtTime(500, audioCtx.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.1);
+
       gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); 
-      
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
-      
+
       oscillator.start();
       oscillator.stop(audioCtx.currentTime + 0.3);
     } catch { /* silent */ }
   }, []);
 
-  // ─── Load conversations ────────────────────────────
+  // ── LOAD CONVERSATIONS ───────────────────────────────────────────────
   const loadConversations = useCallback(async () => {
     try {
       const res = await fetch('/api/inbox');
@@ -89,7 +111,7 @@ export default function App() {
     }
   }, []);
 
-  // ─── Load messages for active phone ───────────────
+  // ── LOAD MESSAGES ────────────────────────────────────────────────────
   const loadMessages = useCallback(async (phone) => {
     if (!phone) return;
     try {
@@ -102,8 +124,11 @@ export default function App() {
     } catch { /* silent */ }
   }, []);
 
-  // Socket.IO — drives real-time updates so polling is just a fallback
-  // MUST be placed after loadConversations & loadMessages are declared
+  const pollConvsTimer = useRef(null);
+  const pollMsgTimer = useRef(null);
+  const activePhoneRef = useRef(null);
+
+  // ── SOCKET ──────────────────────────────────────────────────────────
   const { on } = useSocket();
   useEffect(() => { activePhoneRef.current = activePhone; }, [activePhone]);
   useEffect(() => {
@@ -118,34 +143,42 @@ export default function App() {
     return () => { unsub1(); unsub2(); };
   }, [on, loadConversations, loadMessages]);
 
-  // ─── Initial conversations + 30s poll (socket handles real-time) ─────────
+  // ── CONVERSATION POLLING ─────────────────────────────────────────────
   useEffect(() => {
+    if (authPhase !== 'app') return;
     loadConversations();
-    // Poll every 30s as fallback — socket.io handles instant updates
     pollConvsTimer.current = setInterval(loadConversations, 30000);
     return () => clearInterval(pollConvsTimer.current);
-  }, [loadConversations]);
+  }, [authPhase, loadConversations]);
 
+  // ── UNREAD SOUND ─────────────────────────────────────────────────────
   useEffect(() => {
+    if (authPhase !== 'app') return;
     const totalUnread = conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
     if (totalUnread > prevUnreadRef.current) {
-        if (soundEnabled) {
-            playNotificationSound();
-        }
+      if (soundEnabled) playNotificationSound();
     }
     prevUnreadRef.current = totalUnread;
-  }, [conversations, soundEnabled, playNotificationSound]);
+  }, [conversations, soundEnabled, playNotificationSound, authPhase]);
 
-  // ─── Active phone → load messages once, socket updates in real-time ──────
+  // ── ACTIVE PHONE MESSAGES ────────────────────────────────────────────
   useEffect(() => {
+    if (authPhase !== 'app') return;
     clearInterval(pollMsgTimer.current);
     if (!activePhone) return;
     setLoadingMessages(true);
     loadMessages(activePhone).finally(() => setLoadingMessages(false));
-    // Poll every 60s as fallback only — avoid hammering the API
     pollMsgTimer.current = setInterval(() => loadMessages(activePhone), 60000);
     return () => clearInterval(pollMsgTimer.current);
-  }, [activePhone, loadMessages]);
+  }, [activePhone, loadMessages, authPhase]);
+
+  // ── TELECMI ERRORS ───────────────────────────────────────────────────
+  useEffect(() => {
+    if (authPhase !== 'app') return;
+    if (loginError) {
+      showToast('❌ TeleCMI login failed: ' + loginError, true);
+    }
+  }, [loginError, authPhase]);
 
   function openChat(phone) {
     setPage('inbox');
@@ -168,12 +201,39 @@ export default function App() {
     </div>
   );
 
+  // ── RENDER ───────────────────────────────────────────────────────────
+  if (authPhase === 'checking') {
+    return (
+      <div style={{
+        position: 'fixed', inset: 0, display: 'flex',
+        alignItems: 'center', justifyContent: 'center',
+        background: '#0a0a0a', color: '#10b981', fontFamily: 'Inter, sans-serif'
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{
+            width: 48, height: 48, border: '3px solid rgba(16,185,129,0.2)',
+            borderTopColor: '#10b981', borderRadius: '50%',
+            animation: 'spin 0.8s linear infinite', margin: '0 auto 16px'
+          }} />
+          <p style={{ fontSize: 14, letterSpacing: '0.5px' }}>Loading WeLe Connect...</p>
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      </div>
+    );
+  }
+
+  if (authPhase === 'login') {
+    return <LoginPage onSuccess={handleLoginSuccess} />;
+  }
+
+  // ── APP PHASE ────────────────────────────────────────────────────────
   return (
     <div className={styles.app}>
       <ParticleBackground />
+
       {/* Navbar shown on dashboard and calls */}
       {(page === 'dashboard' || page === 'calls') && (
-        <NavBar activePage={page} onNavigate={setPage} />
+        <NavBar activePage={page} onNavigate={setPage} onLogout={handleLogout} />
       )}
 
       {page === 'dashboard' ? (
@@ -192,7 +252,6 @@ export default function App() {
       ) : (
         /* Inbox Layout */
         <div className={styles.inboxWrap}>
-          {/* Mini nav strip for inbox */}
           <div className={styles.inboxNav}>
             <button className={styles.backBtn} onClick={() => setPage('dashboard')}>
               ← Dashboard
@@ -265,8 +324,8 @@ export default function App() {
 
       {/* TeleCMI Agent Login Modal */}
       {showAgentLogin && (
-        <TelecmiLoginModal 
-          onClose={() => setShowAgentLogin(false)} 
+        <TelecmiLoginModal
+          onClose={() => setShowAgentLogin(false)}
           errorMessage={loginError}
           onLogin={(id, pass) => {
             const creds = { agentId: id, password: pass };
@@ -274,12 +333,12 @@ export default function App() {
             setAgentCreds(creds);
             setShowAgentLogin(false);
             showToast('⏳ Connecting TeleCMI WebRTC...');
-          }} 
+          }}
         />
       )}
 
       {/* Active Call UI (Overlay) */}
-      <ActiveCallBar 
+      <ActiveCallBar
         callState={callState}
         onAnswer={answerCall}
         onReject={rejectCall}
