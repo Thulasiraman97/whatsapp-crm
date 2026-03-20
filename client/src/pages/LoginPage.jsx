@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import styles from './LoginPage.module.css';
+import loginVideo from '../assets/loginPage.mp4';
 
-const BG_VIDEO = 'H41fuhz_gvw';
 const DEFAULT_EMAIL = 'thulasiraman.s@wele.in';
 const DEFAULT_PASSWORD = '12345678';
 
@@ -9,7 +9,7 @@ const DEFAULT_PASSWORD = '12345678';
 function MailIcon() {
   return (
     <span className={styles.iconWrap}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2" y="4" width="20" height="16" rx="2" />
         <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
       </svg>
@@ -20,7 +20,7 @@ function MailIcon() {
 function LockIcon() {
   return (
     <span className={styles.iconWrap}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
       </svg>
@@ -52,18 +52,77 @@ export default function LoginPage({ onSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [particles, setParticles] = useState([]);
+  // Particles removed — keeping for future use if needed
+  const [particles] = useState(() => [])
+
+  // Two video refs with same source for seamless looping via crossfade
+  const video1Ref = useRef(null);
+  const video2Ref = useRef(null);
+  const activeRef = useRef(1); // 1 or 2 — which video is currently visible
+  const crossfadeRef = useRef(false);
 
   useEffect(() => {
-    const p = Array.from({ length: 30 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: Math.random() * 4 + 2,
-      dur: Math.random() * 10 + 8,
-      delay: Math.random() * 8,
-    }));
-    setParticles(p);
+    const v1 = video1Ref.current;
+    const v2 = video2Ref.current;
+    if (!v1 || !v2) return;
+
+    v1.muted = true;
+    v2.muted = true;
+
+    // ── Start v1 playing ─────────────────────────────────────────────
+    v1.play().catch(() => {});
+
+    // ── Crossfade from active to inactive when active video ends ───────
+    const handleActiveEnd = () => {
+      if (crossfadeRef.current) return;
+      crossfadeRef.current = true;
+
+      const next = activeRef.current === 1 ? v2 : v1;
+      const prev = activeRef.current === 1 ? v1 : v2;
+
+      next.currentTime = 0;
+      next.play().catch(() => {});
+
+      const handleNextPlaying = () => {
+        next.removeEventListener('playing', handleNextPlaying);
+        prev.style.transition = 'opacity 0.6s ease';
+        next.style.transition = 'opacity 0.6s ease';
+        next.style.opacity = '1';
+        prev.style.opacity = '0';
+        activeRef.current = activeRef.current === 1 ? 2 : 1;
+        setTimeout(() => {
+          prev.style.transition = '';
+          prev.style.opacity = '';
+          crossfadeRef.current = false;
+        }, 650);
+      };
+
+      next.addEventListener('playing', handleNextPlaying);
+      // Fallback in case playing doesn't fire
+      setTimeout(() => {
+        next.removeEventListener('playing', handleNextPlaying);
+        if (crossfadeRef.current) {
+          prev.style.transition = 'opacity 0.6s ease';
+          next.style.transition = 'opacity 0.6s ease';
+          next.style.opacity = '1';
+          prev.style.opacity = '0';
+          activeRef.current = activeRef.current === 1 ? 2 : 1;
+          setTimeout(() => {
+            prev.style.transition = '';
+            prev.style.opacity = '';
+            crossfadeRef.current = false;
+          }, 650);
+        }
+      }, 600);
+    };
+
+    v1.addEventListener('ended', handleActiveEnd);
+    v2.addEventListener('ended', handleActiveEnd);
+
+    return () => {
+      v1.removeEventListener('ended', handleActiveEnd);
+      v2.removeEventListener('ended', handleActiveEnd);
+    };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -89,33 +148,26 @@ export default function LoginPage({ onSuccess }) {
 
   return (
     <div className={styles.root}>
-      {/* ── LOOPING BG VIDEO ──────────────────── */}
+      {/* ── BACKGROUND VIDEOS (stacked, crossfading) ─────────── */}
       <div className={styles.bgWrap}>
-        <iframe
-          className={styles.bgIframe}
-          src={`https://www.youtube.com/embed/${BG_VIDEO}?autoplay=1&mute=1&controls=0&rel=0&showinfo=0&modestbranding=1&loop=1&playlist=${BG_VIDEO}`}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          title="Login Background"
+        {/* Video 1 — starts visible */}
+        <video
+          ref={video1Ref}
+          className={styles.bgVideo}
+          src={loginVideo}
+          muted
+          playsInline
+        />
+        {/* Video 2 — starts hidden, crossfades in on loop */}
+        <video
+          ref={video2Ref}
+          className={styles.bgVideo}
+          src={loginVideo}
+          style={{ opacity: 0 }}
+          muted
+          playsInline
         />
         <div className={styles.bgOverlay} />
-      </div>
-
-      {/* ── FLOATING PARTICLES ──────────────── */}
-      <div className={styles.particles}>
-        {particles.map(p => (
-          <span
-            key={p.id}
-            className={styles.particle}
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              width: `${p.size}px`,
-              height: `${p.size}px`,
-              animationDuration: `${p.dur}s`,
-              animationDelay: `${p.delay}s`,
-            }}
-          />
-        ))}
       </div>
 
       {/* ── LOGIN CARD ──────────────────────── */}

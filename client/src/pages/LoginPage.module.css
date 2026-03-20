@@ -9,23 +9,26 @@
   z-index: 9998;
 }
 
-/* ── BACKGROUND VIDEO ─────────────────────── */
+/* ── BACKGROUND VIDEOS ────────────────────── */
 .bgWrap {
   position: absolute;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
 }
 
-.bgIframe {
+.bgVideo {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 100vw;
-  height: 100vh;
-  border: none;
-  transform: translate(-50%, -50%) scale(1.1);
+  min-width: 100%;
+  min-height: 100%;
+  width: auto;
+  height: auto;
+  transform: translate(-50%, -50%);
   pointer-events: none;
   object-fit: cover;
+  z-index: 0;
 }
 
 .bgOverlay {
@@ -97,16 +100,123 @@
 }
 
 .card {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  position: relative;
   border-radius: 24px;
   padding: 40px 36px;
+  overflow: hidden;
+  /* Liquid glass base layers */
+  background:
+    /* caustic highlight top */
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.35) 0%,
+      rgba(255, 255, 255, 0.1) 40%,
+      rgba(255, 255, 255, 0.05) 100%
+    );
+  backdrop-filter: blur(40px) saturate(200%) brightness(1.1);
+  -webkit-backdrop-filter: blur(40px) saturate(200%) brightness(1.1);
   box-shadow:
-    0 0 0 1px rgba(16, 185, 129, 0.08),
-    0 24px 60px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    0 8px 40px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 60px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Animated chromatic shimmer border */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 26px;
+  padding: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0.1),
+    rgba(255,255,255,0.5),
+    rgba(255,255,255,0.8),
+    rgba(255,255,255,0.5),
+    rgba(255,255,255,0.1)
+  );
+  background-size: 300% 100%;
+  animation: shimmerBorder 4s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  -webkit-mask-composite: exclude;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Inner caustic glow */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  background:
+    radial-gradient(
+      ellipse 80% 60% at 50% 0%,
+      rgba(255, 255, 255, 0.25) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 40% at 80% 100%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 60%
+    );
+  pointer-events: none;
+  animation: causticPulse 6s ease-in-out infinite;
+}
+
+/* Light refraction blob - moves slowly behind the card */
+.cardWrap::after {
+  content: '';
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.12) 0%,
+    transparent 70%
+  );
+  top: -100px;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: blur(40px);
+  pointer-events: none;
+  z-index: -1;
+  animation: orbFloat 8s ease-in-out infinite;
+}
+
+@keyframes shimmerBorder {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+@keyframes causticPulse {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 1; }
+}
+
+@keyframes orbFloat {
+  0%, 100% {
+    transform: translateX(-50%) scale(1);
+    top: -100px;
+  }
+  33% {
+    transform: translateX(-30%) scale(1.1);
+    top: -80px;
+  }
+  66% {
+    transform: translateX(-70%) scale(0.95);
+    top: -110px;
+  }
 }
 
 /* ── BRAND ───────────────────────────────── */
@@ -251,14 +361,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 8px;
-  color: rgba(16, 185, 129, 0.8);
+  color: white;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   pointer-events: none;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .input {
