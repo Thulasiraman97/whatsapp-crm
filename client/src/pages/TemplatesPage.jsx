@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import styles from './TemplatesPage.module.css';
 
 const LANGUAGES = [
@@ -25,7 +25,6 @@ const LANGUAGES = [
 ];
 
 const CATEGORIES = ['MARKETING', 'UTILITY', 'AUTHENTICATION'];
-
 const BUTTON_TYPES = ['QUICK_REPLY', 'URL', 'PHONE_NUMBER'];
 
 export default function TemplatesPage({ showToast, onBack }) {
@@ -34,12 +33,14 @@ export default function TemplatesPage({ showToast, onBack }) {
     const [language, setLanguage] = useState('en_US');
 
     // Header
-    const [headerType, setHeaderType] = useState('none'); // none | TEXT | IMAGE | VIDEO | DOCUMENT
+    const [headerType, setHeaderType] = useState('TEXT');
     const [headerText, setHeaderText] = useState('');
+    const [headerMediaFile, setHeaderMediaFile] = useState(null); // { file, previewUrl }
+    const headerFileRef = useRef();
 
     // Body
     const [bodyText, setBodyText] = useState('');
-    const [exampleValues, setExampleValues] = useState(['', '']);
+    const [exampleValues, setExampleValues] = useState([]);
 
     // Footer
     const [footerText, setFooterText] = useState('');
@@ -49,7 +50,7 @@ export default function TemplatesPage({ showToast, onBack }) {
 
     const [submitting, setSubmitting] = useState(false);
 
-    // ── Live preview payload ────────────────────────────────────────────
+    // ── Build API payload ──────────────────────────────────────────────
     const buildPayload = () => {
         const components = [];
 
@@ -60,16 +61,34 @@ export default function TemplatesPage({ showToast, onBack }) {
                 text: headerText,
                 example: { header_text: [exampleValues[0] || 'Sample Header'] },
             });
+        } else if (headerType === 'IMAGE' && headerMediaFile) {
+            components.push({
+                type: 'HEADER',
+                format: 'IMAGE',
+                example: { header_handle: ['<uploaded_media_id>'] },
+            });
+        } else if (headerType === 'VIDEO' && headerMediaFile) {
+            components.push({
+                type: 'HEADER',
+                format: 'VIDEO',
+                example: { header_handle: ['<uploaded_media_id>'] },
+            });
+        } else if (headerType === 'DOCUMENT' && headerMediaFile) {
+            components.push({
+                type: 'HEADER',
+                format: 'DOCUMENT',
+                example: { header_handle: ['<uploaded_media_id>'] },
+            });
         }
 
         if (bodyText.trim()) {
-            const exampleBody = exampleValues.filter(v => v.trim()).length > 0
-                ? [exampleValues.map(v => v || 'Sample')]
-                : undefined;
+            const filledExamples = exampleValues.filter(v => v.trim());
             components.push({
                 type: 'BODY',
                 text: bodyText,
-                ...(exampleBody && { example: { body_text: exampleBody } }),
+                example: filledExamples.length > 0
+                    ? { body_text: [filledExamples.map(v => v)] }
+                    : undefined,
             });
         }
 
@@ -78,80 +97,157 @@ export default function TemplatesPage({ showToast, onBack }) {
         }
 
         if (buttons.length > 0) {
-            components.push({
-                type: 'BUTTONS',
-                buttons: buttons.map(b => {
-                    if (b.type === 'QUICK_REPLY') return { type: 'QUICK_REPLY', text: b.text };
-                    if (b.type === 'URL') return { type: 'URL', text: b.text, url: b.url || 'https://example.com/{{1}}' };
-                    if (b.type === 'PHONE_NUMBER') return { type: 'PHONE_NUMBER', text: b.text, phone_number: b.phone || '+1234567890' };
-                    return b;
-                }),
-            });
+            const validButtons = buttons.filter(b => b.text.trim());
+            if (validButtons.length > 0) {
+                components.push({
+                    type: 'BUTTONS',
+                    buttons: validButtons.map(b => {
+                        if (b.type === 'QUICK_REPLY') return { type: 'QUICK_REPLY', text: b.text };
+                        if (b.type === 'URL') return { type: 'URL', text: b.text, url: b.url || 'https://example.com/{{1}}' };
+                        if (b.type === 'PHONE_NUMBER') return { type: 'PHONE_NUMBER', text: b.text, phone_number: b.phone || '+1234567890' };
+                        return null;
+                    }).filter(Boolean),
+                });
+            }
         }
 
-        return {
-            name: name.trim() || 'template_name',
-            language: language,
-            category,
-            components,
-        };
+        return { name: name.trim(), language, category, components };
     };
 
-    // ── Insert variable placeholder ───────────────────────────────────
-    const insertVariable = (field) => {
-        const nextNum = (bodyText.match(/\{\{(\d+)\}\}/g) || []).length + 1;
-        const placeholder = `{{${nextNum}}}`;
-        setBodyText(prev => prev + placeholder);
+    // ── Helpers ────────────────────────────────────────────────────────
+    const getBodyVariables = () => (bodyText.match(/\{\{(\d+)\}\}/g) || []).map(v => v);
+
+    const insertVariable = () => {
+        const count = getBodyVariables().length;
+        const next = count + 1;
+        setBodyText(prev => prev + `{{${next}}}`);
     };
 
-    // ── Add button ────────────────────────────────────────────────────
     const addButton = (type) => {
         if (buttons.length >= 10) return;
-        setButtons(prev => [
-            ...prev,
-            { id: Date.now(), type, text: '', url: '', phone: '' },
-        ]);
+        setButtons(prev => [...prev, { id: Date.now(), type, text: '', url: '', phone: '' }]);
     };
 
-    const removeButton = (id) => {
-        setButtons(prev => prev.filter(b => b.id !== id));
-    };
-
+    const removeButton = (id) => setButtons(prev => prev.filter(b => b.id !== id));
     const updateButton = (id, field, value) => {
         setButtons(prev => prev.map(b => b.id === id ? { ...b, [field]: value } : b));
+    };
+
+    const handleHeaderMediaChange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const previewUrl = URL.createObjectURL(file);
+        setHeaderMediaFile({ file, previewUrl });
+    };
+
+    const getSubstitutedBody = () => {
+        let text = bodyText;
+        exampleValues.forEach((v, i) => {
+            text = text.replace(new RegExp(`\\{\\{${i + 1}\\}\\}`, 'g'), v || `{{${i + 1}}}`);
+        });
+        return text;
     };
 
     // ── Submit ─────────────────────────────────────────────────────────
     const handleSubmit = async () => {
         if (!name.trim()) { showToast('❌ Template name is required', true); return; }
         if (!bodyText.trim()) { showToast('❌ Body text is required', true); return; }
-        if (headerType === 'TEXT' && !headerText.trim()) { showToast('❌ Header text is required when header type is TEXT', true); return; }
-        if (buttons.some(b => !b.text.trim())) { showToast('❌ All buttons must have text', true); return; }
-        if (buttons.some(b => b.type === 'URL' && !b.url.trim())) { showToast('❌ URL buttons must have a URL', true); return; }
-        if (buttons.some(b => b.type === 'PHONE_NUMBER' && !b.phone.trim())) { showToast('❌ Phone buttons must have a phone number', true); return; }
+        if (headerType === 'TEXT' && !headerText.trim()) { showToast('❌ Header text is required', true); return; }
 
         const payload = buildPayload();
+
+        // Validate buttons
+        for (const b of buttons) {
+            if (!b.text.trim()) { showToast('❌ All buttons must have text', true); return; }
+            if (b.type === 'URL' && !b.url.trim()) { showToast('❌ URL buttons need a URL', true); return; }
+            if (b.type === 'PHONE_NUMBER' && !b.phone.trim()) { showToast('❌ Phone buttons need a number', true); return; }
+        }
+
         setSubmitting(true);
         try {
+            // If header has media, upload first
+            let finalPayload = { ...payload };
+            if (headerMediaFile && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType)) {
+                const formData = new FormData();
+                formData.append('file', headerMediaFile.file);
+                formData.append('type', headerMediaFile.file.type);
+                formData.append('messaging_product', 'whatsapp');
+
+                const uploadRes = await fetch('/api/media', { method: 'POST', body: formData });
+                const uploadJson = await uploadRes.json();
+                if (!uploadRes.ok || !uploadJson.success) throw new Error(uploadJson.error || 'Media upload failed');
+
+                const mediaId = uploadJson.mediaId;
+                // Replace header component with media handle
+                finalPayload.components = payload.components.map(c => {
+                    if (c.type === 'HEADER') {
+                        return { type: 'HEADER', format: headerType, example: { header_handle: [mediaId] } };
+                    }
+                    return c;
+                });
+            }
+
             const res = await fetch('/api/templates', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
+                body: JSON.stringify(finalPayload),
             });
             const json = await res.json();
-            if (!res.ok || !json.success) {
-                throw new Error(json.error || 'Failed to create template');
-            }
-            showToast(`✅ Template "${payload.name}" created successfully! It will be reviewed by Meta.`);
-            // Navigate to bulk send after short delay
-            setTimeout(() => {
-                if (onBack) onBack();
-            }, 1500);
+            if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create template');
+
+            showToast(`✅ Template "${payload.name}" created! Pending Meta review.`);
+            setTimeout(() => { if (onBack) onBack(); }, 1800);
         } catch (err) {
             showToast(`❌ ${err.message}`, true);
         } finally {
             setSubmitting(false);
         }
+    };
+
+    // ── Render WhatsApp preview bubble ──────────────────────────────────
+    const renderPreview = () => {
+        const vars = getBodyVariables();
+        const substitutedBody = getSubstitutedBody();
+        const hasHeader = (headerType === 'TEXT' && headerText) || (headerMediaFile && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType));
+
+        return (
+            <div className={styles.waPreview}>
+                <div className={styles.waPreviewLabel}>WhatsApp Template Preview</div>
+                <div className={styles.waBubble}>
+                    {hasHeader && (
+                        <div className={styles.waHeader}>
+                            {headerType === 'TEXT' && <div className={styles.waHeaderText}>{headerText || 'Header Text'}</div>}
+                            {headerType === 'IMAGE' && headerMediaFile && (
+                                <img src={headerMediaFile.previewUrl} alt="header" className={styles.waHeaderMedia} />
+                            )}
+                            {headerType === 'VIDEO' && headerMediaFile && (
+                                <video src={headerMediaFile.previewUrl} className={styles.waHeaderMedia} controls />
+                            )}
+                            {headerType === 'DOCUMENT' && headerMediaFile && (
+                                <div className={styles.waDoc}><span>📄</span> {headerMediaFile.file.name}</div>
+                            )}
+                        </div>
+                    )}
+                    <div className={styles.waBody}>
+                        <div className={styles.waBodyText}>{substitutedBody || 'Body text goes here...'}</div>
+                    </div>
+                    {footerText && <div className={styles.waFooter}>{footerText}</div>}
+                    {buttons.length > 0 && (
+                        <div className={styles.waButtons}>
+                            {buttons.filter(b => b.text.trim()).map(btn => (
+                                <div key={btn.id} className={`${styles.waBtn} ${btn.type === 'URL' ? styles.waBtnUrl : ''}`}>
+                                    {btn.type === 'QUICK_REPLY' ? btn.text : btn.type === 'URL' ? `🔗 ${btn.text}` : `📞 ${btn.text}`}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <div className={styles.waMeta}>
+                    <span className={styles.waLang}>{language}</span>
+                    <span className={styles.waCat}>{category}</span>
+                </div>
+            </div>
+        );
     };
 
     return (
@@ -165,7 +261,7 @@ export default function TemplatesPage({ showToast, onBack }) {
                 {/* ── Form ── */}
                 <div className={styles.form}>
 
-                    {/* Template Name */}
+                    {/* Basic Info */}
                     <section className={styles.section}>
                         <h3 className={styles.sectionTitle}>Basic Info</h3>
                         <div className={styles.field}>
@@ -178,9 +274,8 @@ export default function TemplatesPage({ showToast, onBack }) {
                                 onChange={e => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
                                 maxLength={512}
                             />
-                            <span className={styles.hint}>Lowercase with underscores only, max 512 characters</span>
+                            <span className={styles.hint}>Lowercase + underscores only, no spaces, max 512 chars</span>
                         </div>
-
                         <div className={styles.row}>
                             <div className={styles.field}>
                                 <label className={styles.label}>Category <span className={styles.req}>*</span></label>
@@ -199,17 +294,18 @@ export default function TemplatesPage({ showToast, onBack }) {
 
                     {/* Header */}
                     <section className={styles.section}>
-                        <h3 className={styles.sectionTitle}>Header (optional)</h3>
+                        <h3 className={styles.sectionTitle}>Header</h3>
                         <div className={styles.field}>
                             <label className={styles.label}>Header Type</label>
-                            <select className={styles.select} value={headerType} onChange={e => setHeaderType(e.target.value)}>
+                            <select className={styles.select} value={headerType} onChange={e => { setHeaderType(e.target.value); setHeaderMediaFile(null); }}>
                                 <option value="none">None</option>
                                 <option value="TEXT">Text</option>
-                                <option value="IMAGE">Image (future)</option>
-                                <option value="VIDEO">Video (future)</option>
-                                <option value="DOCUMENT">Document (future)</option>
+                                <option value="IMAGE">Image</option>
+                                <option value="VIDEO">Video</option>
+                                <option value="DOCUMENT">Document</option>
                             </select>
                         </div>
+
                         {headerType === 'TEXT' && (
                             <div className={styles.field}>
                                 <label className={styles.label}>Header Text</label>
@@ -221,7 +317,39 @@ export default function TemplatesPage({ showToast, onBack }) {
                                     onChange={e => setHeaderText(e.target.value)}
                                     maxLength={60}
                                 />
-                                <span className={styles.hint}>Type your header text. Supports {"{{1}}"}, {"{{2}}"}... variables (use buttons below to insert).</span>
+                                <span className={styles.hint}>Max 60 chars. Use {"{{n}}"} for variables.</span>
+                            </div>
+                        )}
+
+                        {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType) && (
+                            <div className={styles.field}>
+                                <label className={styles.label}>Upload {headerType.toLowerCase()}</label>
+                                <div
+                                    className={styles.dropZone}
+                                    onClick={() => headerFileRef.current?.click()}
+                                >
+                                    {headerMediaFile ? (
+                                        <div className={styles.dropZonePreview}>
+                                            {headerType === 'IMAGE' && <img src={headerMediaFile.previewUrl} alt="preview" className={styles.dropZoneImg} />}
+                                            {headerType === 'VIDEO' && <video src={headerMediaFile.previewUrl} className={styles.dropZoneImg} />}
+                                            {headerType === 'DOCUMENT' && <span>📄 {headerMediaFile.file.name}</span>}
+                                            <span className={styles.dropZoneChange}>Click to change</span>
+                                        </div>
+                                    ) : (
+                                        <div className={styles.dropZoneEmpty}>
+                                            <span className={styles.dropZoneIcon}>📎</span>
+                                            <span>Click to upload {headerType.toLowerCase()}</span>
+                                            <span className={styles.dropZoneHint}>PNG, JPG, MP4, PDF — max 16MB</span>
+                                        </div>
+                                    )}
+                                </div>
+                                <input
+                                    ref={headerFileRef}
+                                    type="file"
+                                    accept={headerType === 'IMAGE' ? 'image/*' : headerType === 'VIDEO' ? 'video/*' : 'application/pdf'}
+                                    style={{ display: 'none' }}
+                                    onChange={handleHeaderMediaChange}
+                                />
                             </div>
                         )}
                     </section>
@@ -236,61 +364,66 @@ export default function TemplatesPage({ showToast, onBack }) {
                                 rows={5}
                                 placeholder="Hi {{1}}, enroll now in {{2}} and get 30% off!"
                                 value={bodyText}
-                                onChange={e => setBodyText(e.target.value)}
+                                onChange={e => {
+                                    setBodyText(e.target.value);
+                                    const vars = (e.target.value.match(/\{\{(\d+)\}\}/g) || []);
+                                    setExampleValues(prev => {
+                                        const next = Array(vars.length).fill('');
+                                        return prev.slice(0, vars.length).map((v, i) => v || next[i]);
+                                    });
+                                }}
                             />
                             <div className={styles.varRow}>
-                                <button type="button" className={styles.varBtn} onClick={() => insertVariable('body')}>
+                                <button type="button" className={styles.varBtn} onClick={insertVariable}>
                                     + Insert {"{{n}}"} Variable
                                 </button>
-                                <span className={styles.varHint}>Click while typing body to add {"{{1}}"}, {"{{2}}"}...</span>
                             </div>
                         </div>
-                        <div className={styles.field}>
-                            <label className={styles.label}>Example Values (for preview)</label>
-                            <div className={styles.exampleGrid}>
-                                {(bodyText.match(/\{\{(\d+)\}\}/g) || []).map((v, i) => (
-                                    <div key={i} className={styles.exampleItem}>
-                                        <span className={styles.exampleLabel}>{v}</span>
-                                        <input
-                                            className={styles.input}
-                                            type="text"
-                                            placeholder="example value"
-                                            value={exampleValues[i] || ''}
-                                            onChange={e => {
-                                                const updated = [...exampleValues];
-                                                updated[i] = e.target.value;
-                                                setExampleValues(updated);
-                                            }}
-                                        />
-                                    </div>
-                                ))}
-                                {((bodyText.match(/\{\{(\d+)\}\}/g) || []).length === 0) && (
-                                    <span className={styles.hint}>Insert variables above to see example fields</span>
-                                )}
+
+                        {getBodyVariables().length > 0 && (
+                            <div className={styles.field}>
+                                <label className={styles.label}>Example Values</label>
+                                <div className={styles.exampleGrid}>
+                                    {getBodyVariables().map((v, i) => (
+                                        <div key={i} className={styles.exampleItem}>
+                                            <span className={styles.exampleLabel}>{v}</span>
+                                            <input
+                                                className={styles.input}
+                                                type="text"
+                                                placeholder="example value"
+                                                value={exampleValues[i] || ''}
+                                                onChange={e => {
+                                                    const updated = [...exampleValues];
+                                                    updated[i] = e.target.value;
+                                                    setExampleValues(updated);
+                                                }}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </section>
 
                     {/* Footer */}
                     <section className={styles.section}>
-                        <h3 className={styles.sectionTitle}>Footer (optional)</h3>
+                        <h3 className={styles.sectionTitle}>Footer</h3>
                         <div className={styles.field}>
                             <label className={styles.label}>Footer Text</label>
                             <input
                                 className={styles.input}
                                 type="text"
-                                placeholder="e.g. Reply STOP to unsubscribe"
+                                placeholder="Reply STOP to unsubscribe"
                                 value={footerText}
                                 onChange={e => setFooterText(e.target.value)}
                                 maxLength={60}
                             />
-                            <span className={styles.hint}>Max 60 characters</span>
                         </div>
                     </section>
 
                     {/* Buttons */}
                     <section className={styles.section}>
-                        <h3 className={styles.sectionTitle}>Buttons (optional, max 10)</h3>
+                        <h3 className={styles.sectionTitle}>Buttons <span className={styles.hintInline}>(optional, max 10)</span></h3>
                         {buttons.map(btn => (
                             <div key={btn.id} className={styles.buttonItem}>
                                 <select
@@ -340,20 +473,16 @@ export default function TemplatesPage({ showToast, onBack }) {
 
                     {/* Submit */}
                     <div className={styles.submitRow}>
-                        <button
-                            className={styles.submitBtn}
-                            onClick={handleSubmit}
-                            disabled={submitting}
-                        >
-                            {submitting ? 'Creating...' : 'Submit to Meta'}
+                        <button className={styles.submitBtn} onClick={handleSubmit} disabled={submitting}>
+                            {submitting ? 'Submitting...' : 'Submit to Meta'}
                         </button>
                     </div>
                 </div>
 
-                {/* ── Live Preview ── */}
+                {/* ── WhatsApp Preview ── */}
                 <div className={styles.preview}>
-                    <h3 className={styles.sectionTitle}>Payload Preview</h3>
-                    <pre className={styles.json}>{JSON.stringify(buildPayload(), null, 2)}</pre>
+                    <h3 className={styles.sectionTitle}>Live Preview</h3>
+                    {renderPreview()}
                 </div>
             </div>
         </div>

@@ -663,6 +663,21 @@ router.post('/inbox/reply', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// POST /api/media — upload media file, returns { success, mediaId }
+router.post('/media', upload.single('file'), async (req, res) => {
+    try {
+        const file = req.file;
+        if (!file) return res.status(400).json({ success: false, error: 'No file provided' });
+
+        const { mimeType: finalMime, filename: finalName } = remapMimeForMeta(file.mimetype, file.originalname);
+        const mediaId = await whatsappService.uploadMedia(file.buffer, finalMime, finalName);
+        res.json({ success: true, mediaId });
+    } catch (err) {
+        logger.error('❌ POST /media failed', { error: err.message });
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
 // POST /api/inbox/send-media — upload file, send as WhatsApp media message
 router.post('/inbox/send-media', upload.single('file'), async (req, res) => {
     try {
