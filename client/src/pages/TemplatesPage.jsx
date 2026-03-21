@@ -319,7 +319,7 @@ export default function TemplatesPage({ showToast, onBack }) {
                 </button>
                 <h2 className={styles.title}>{viewMode === 'list' ? 'WhatsApp Templates' : 'Create Template'}</h2>
                 {viewMode === 'list' && (
-                    <button className={styles.submitBtn} style={{ width: 'auto', marginLeft: 'auto', padding: '8px 16px', fontSize: '12px' }} onClick={handleCreateNew}>
+                    <button className={styles.primaryBtn} style={{ marginLeft: 'auto', padding: '10px 20px', fontSize: '12px' }} onClick={handleCreateNew}>
                         + Add Template
                     </button>
                 )}
@@ -332,7 +332,7 @@ export default function TemplatesPage({ showToast, onBack }) {
                     ) : templatesList.length === 0 ? (
                         <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px' }}>
                             <div style={{ marginBottom: '16px' }}>No templates found. Create one to get started!</div>
-                            <button className={styles.submitBtn} style={{ width: 'auto', padding: '10px 24px', fontSize: '14px' }} onClick={handleCreateNew}>
+                            <button className={styles.primaryBtn} onClick={handleCreateNew}>
                                 + Create New Template
                             </button>
                         </div>
@@ -591,7 +591,10 @@ export default function TemplatesPage({ showToast, onBack }) {
 
                     {/* Submit */}
                     <div className={styles.submitRow}>
-                        <button className={styles.submitBtn} onClick={handleSubmit} disabled={submitting}>
+                        <button className={styles.cancelBtn} onClick={() => setViewMode('list')} disabled={submitting}>
+                            Cancel & Back
+                        </button>
+                        <button className={styles.submitBtn} style={{ flex: 2 }} onClick={handleSubmit} disabled={submitting}>
                             {submitting ? 'Submitting...' : 'Submit to Meta'}
                         </button>
                     </div>

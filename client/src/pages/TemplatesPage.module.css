@@ -281,7 +281,47 @@
 }
 
 /* ── Submit ── */
-.submitRow { margin-top: 28px; }
+.submitRow { 
+    margin-top: 28px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+}
+
+.primaryBtn {
+    background: #3b82f6;
+    border: none;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 12px 24px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+}
+
+.primaryBtn:hover {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+.cancelBtn {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-weight: 500;
+    font-size: 14px;
+    padding: 12px 24px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex: 1;
+}
+
+.cancelBtn:hover {
+    background: var(--bg-hover);
+    border-color: var(--text-muted);
+}
 
 .submitBtn {
     background: #10b981;
