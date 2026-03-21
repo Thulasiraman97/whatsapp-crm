@@ -314,8 +314,8 @@ export default function TemplatesPage({ showToast, onBack }) {
     return (
         <div className={styles.page}>
             <div className={styles.topBar}>
-                <button className={styles.backBtn} onClick={viewMode === 'list' ? onBack : () => setViewMode('list')}>
-                    ← {viewMode === 'list' ? 'Dashboard' : 'Back to List'}
+                <button className={styles.backBtn} onClick={onBack}>
+                    ← Back to Dashboard
                 </button>
                 <h2 className={styles.title}>{viewMode === 'list' ? 'WhatsApp Templates' : 'Create Template'}</h2>
                 {viewMode === 'list' && (
