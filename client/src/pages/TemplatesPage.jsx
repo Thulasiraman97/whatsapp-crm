@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import styles from './TemplatesPage.module.css';
 
 const LANGUAGES = [
@@ -28,6 +28,9 @@ const CATEGORIES = ['MARKETING', 'UTILITY', 'AUTHENTICATION'];
 const BUTTON_TYPES = ['QUICK_REPLY', 'URL', 'PHONE_NUMBER'];
 
 export default function TemplatesPage({ showToast, onBack }) {
+    const [viewMode, setViewMode] = useState('list'); // 'list' | 'create'
+    const [templatesList, setTemplatesList] = useState([]);
+    const [loadingTemplates, setLoadingTemplates] = useState(true);
     const [name, setName] = useState('');
     const [category, setCategory] = useState('MARKETING');
     const [language, setLanguage] = useState('en_US');
@@ -49,6 +52,64 @@ export default function TemplatesPage({ showToast, onBack }) {
     const [buttons, setButtons] = useState([]);
 
     const [submitting, setSubmitting] = useState(false);
+
+    const fetchTemplatesList = async () => {
+        setLoadingTemplates(true);
+        try {
+            const res = await fetch('/api/templates?status=ALL');
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setTemplatesList(data.data || []);
+            }
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoadingTemplates(false);
+        }
+    };
+
+    useEffect(() => {
+        if (viewMode === 'list') fetchTemplatesList();
+    }, [viewMode]);
+
+    const handleDeleteTemplate = async (templateName) => {
+        if (!window.confirm(`Delete template "${templateName}"? This action cannot be undone.`)) return;
+        try {
+            const res = await fetch(`/api/templates/${templateName}`, { method: 'DELETE' });
+            if (res.ok) {
+                showToast(`✅ Template ${templateName} deleted`);
+                fetchTemplatesList();
+            } else {
+                showToast(`❌ Failed to delete ${templateName}`, true);
+            }
+        } catch (err) {
+            showToast(`❌ ${err.message}`, true);
+        }
+    };
+
+    const handleEditTemplate = (t) => {
+        setName(t.name);
+        setLanguage(t.language);
+        setCategory(t.category);
+        setBodyText(t.preview || '');
+        setHeaderType('TEXT');
+        setHeaderText('');
+        setButtons([]);
+        setExampleValues([]);
+        setViewMode('create');
+    };
+
+    const handleCreateNew = () => {
+        setName('');
+        setLanguage('en_US');
+        setCategory('MARKETING');
+        setBodyText('');
+        setHeaderType('TEXT');
+        setHeaderText('');
+        setButtons([]);
+        setExampleValues([]);
+        setViewMode('create');
+    };
 
     // ── Build API payload ──────────────────────────────────────────────
     const buildPayload = () => {
@@ -196,7 +257,7 @@ export default function TemplatesPage({ showToast, onBack }) {
             if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create template');
 
             showToast(`✅ Template "${payload.name}" created! Pending Meta review.`);
-            setTimeout(() => { if (onBack) onBack(); }, 1800);
+            setTimeout(() => { fetchTemplatesList(); setViewMode('list'); }, 1800);
         } catch (err) {
             showToast(`❌ ${err.message}`, true);
         } finally {
@@ -253,10 +314,62 @@ export default function TemplatesPage({ showToast, onBack }) {
     return (
         <div className={styles.page}>
             <div className={styles.topBar}>
-                <button className={styles.backBtn} onClick={onBack}>← Dashboard</button>
-                <h2 className={styles.title}>Create WhatsApp Template</h2>
+                <button className={styles.backBtn} onClick={viewMode === 'list' ? onBack : () => setViewMode('list')}>
+                    ← {viewMode === 'list' ? 'Dashboard' : 'Back to List'}
+                </button>
+                <h2 className={styles.title}>{viewMode === 'list' ? 'WhatsApp Templates' : 'Create Template'}</h2>
+                {viewMode === 'list' && (
+                    <button className={styles.submitBtn} style={{ width: 'auto', marginLeft: 'auto', padding: '8px 16px', fontSize: '12px' }} onClick={handleCreateNew}>
+                        + Add Template
+                    </button>
+                )}
             </div>
 
+            {viewMode === 'list' ? (
+                <div className={styles.form}>
+                    {loadingTemplates ? (
+                        <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px' }}>Loading templates...</div>
+                    ) : templatesList.length === 0 ? (
+                        <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px' }}>No templates found. Create one to get started!</div>
+                    ) : (
+                        <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                <thead>
+                                    <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)', textAlign: 'left' }}>
+                                        <th style={{ padding: '16px 12px', fontWeight: '600' }}>Template Name</th>
+                                        <th style={{ padding: '16px 12px', fontWeight: '600' }}>Category</th>
+                                        <th style={{ padding: '16px 12px', fontWeight: '600' }}>Language</th>
+                                        <th style={{ padding: '16px 12px', fontWeight: '600' }}>Status</th>
+                                        <th style={{ padding: '16px 12px', fontWeight: '600' }}>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {templatesList.map((t, idx) => (
+                                        <tr key={idx} style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
+                                            <td style={{ padding: '12px 12px', fontWeight: '500' }}>{t.name}</td>
+                                            <td style={{ padding: '12px 12px', textTransform: 'capitalize' }}>{t.category?.toLowerCase()}</td>
+                                            <td style={{ padding: '12px 12px' }}>{t.language}</td>
+                                            <td style={{ padding: '12px 12px' }}>
+                                                <span style={{
+                                                    fontSize: '11px', fontWeight: '600', padding: '4px 8px', borderRadius: '12px',
+                                                    background: t.status === 'APPROVED' ? 'rgba(16,185,129,0.1)' : t.status === 'REJECTED' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
+                                                    color: t.status === 'APPROVED' ? '#10b981' : t.status === 'REJECTED' ? '#ef4444' : '#f59e0b'
+                                                }}>
+                                                    {t.status}
+                                                </span>
+                                            </td>
+                                            <td style={{ padding: '12px 12px' }}>
+                                                <button className={styles.varBtn} style={{ marginRight: '8px' }} onClick={() => handleEditTemplate(t)}>📝 Edit</button>
+                                                <button className={styles.removeBtn} style={{ display: 'inline-flex', padding: '5px 8px', width: 'auto', height: 'auto' }} onClick={() => handleDeleteTemplate(t.name)}>🗑️ Delete</button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            ) : (
             <div className={styles.layout}>
                 {/* ── Form ── */}
                 <div className={styles.form}>
@@ -485,6 +598,7 @@ export default function TemplatesPage({ showToast, onBack }) {
                     {renderPreview()}
                 </div>
             </div>
+            )}
         </div>
     );
 }

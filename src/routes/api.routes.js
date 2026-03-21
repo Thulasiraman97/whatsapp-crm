@@ -117,13 +117,25 @@ router.get('/leads/hot/all', async (req, res) => {
 // ═════════════════════════════════════════════════════
 router.get('/templates', async (req, res) => {
     try {
-        // Force refresh cache if ?refresh=1 is passed
         if (req.query.refresh === '1') {
             whatsappService._templateCache = null;
             whatsappService._templateCacheTime = 0;
         }
-        const templates = await whatsappService.getTemplates();
+        const statusFilter = req.query.status || 'APPROVED';
+        const templates = await whatsappService.getTemplates(statusFilter);
         res.json({ success: true, data: templates });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.delete('/templates/:name', async (req, res) => {
+    try {
+        const { name } = req.params;
+        if (!name) return res.status(400).json({ success: false, error: 'name query is required' });
+        
+        await whatsappService.deleteTemplate(name);
+        res.json({ success: true, message: `Template ${name} deleted successfully` });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }

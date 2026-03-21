@@ -260,12 +260,11 @@ class WhatsAppService {
         }
     }
 
-    // ─── Fetch all approved templates from Meta Business API ───
-    // Results are cached for 5 minutes to avoid hitting rate limits
-    async getTemplates() {
+    // ─── Fetch templates from Meta Business API ───
+    async getTemplates(statusFilter = 'APPROVED') {
         const now = Date.now();
         if (this._templateCache && now - this._templateCacheTime < 5 * 60 * 1000) {
-            return this._templateCache;
+            return statusFilter === 'ALL' ? this._templateCache : this._templateCache.filter(t => t.status === statusFilter);
         }
 
         try {
@@ -277,8 +276,8 @@ class WhatsAppService {
                 `https://graph.facebook.com/${apiVersion}/${businessAccountId}/message_templates`,
                 {
                     params: {
-                        fields: 'name,status,language,components',
-                        limit: 100,
+                        fields: 'name,status,language,category,components',
+                        limit: 300,
                         access_token: accessToken,
                     },
                 }
@@ -286,51 +285,71 @@ class WhatsAppService {
 
             const rawTemplates = res.data?.data || [];
 
-            // Only show APPROVED templates
-            const templates = rawTemplates
-                .filter(t => t.status === 'APPROVED')
-                .map((t, i) => {
-                    // ── Body variables ──────────────────────────────
-                    const bodyComponent = t.components?.find(c => c.type === 'BODY');
-                    const bodyText = bodyComponent?.text || '';
+            const templates = rawTemplates.map((t, i) => {
+                const bodyComponent = t.components?.find(c => c.type === 'BODY');
+                const bodyText = bodyComponent?.text || '';
 
-                    const varRegex = /\{\{(\d+)\}\}/g;
-                    const positions = new Set();
-                    let m;
-                    while ((m = varRegex.exec(bodyText)) !== null) {
-                        positions.add(parseInt(m[1]));
-                    }
-                    const varCount = positions.size;
-                    const variables = Array.from({ length: varCount }, (_, idx) => `variable_${idx + 1}`);
+                const varRegex = /\{\{(\d+)\}\}/g;
+                const positions = new Set();
+                let m;
+                while ((m = varRegex.exec(bodyText)) !== null) {
+                    positions.add(parseInt(m[1]));
+                }
+                const varCount = positions.size;
+                const variables = Array.from({ length: varCount }, (_, idx) => `variable_${idx + 1}`);
 
-                    // ── Header detection ────────────────────────────
-                    const headerComponent = t.components?.find(c => c.type === 'HEADER');
-                    const headerFormat = headerComponent?.format || null; // 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'TEXT' | null
+                const headerComponent = t.components?.find(c => c.type === 'HEADER');
+                const headerFormat = headerComponent?.format || null; 
 
-                    // ── Buttons ──────────────────────────────────────
-                    const buttonsComponent = t.components?.find(c => c.type === 'BUTTONS');
-                    const buttons = buttonsComponent?.buttons || [];
+                const buttonsComponent = t.components?.find(c => c.type === 'BUTTONS');
+                const buttons = buttonsComponent?.buttons || [];
 
-                    return {
-                        id: String(i + 1),
-                        name: t.name,
-                        language: t.language,
-                        status: t.status,
-                        variables,
-                        headerFormat,   // null = no header, 'IMAGE' = needs image URL
-                        preview: bodyText,
-                        buttons,
-                    };
-                });
+                return {
+                    id: String(t.id || i + 1),
+                    name: t.name,
+                    language: t.language,
+                    category: t.category,
+                    status: t.status,
+                    variables,
+                    headerFormat,
+                    preview: bodyText,
+                    buttons,
+                    originalComponents: t.components
+                };
+            });
 
             this._templateCache = templates;
             this._templateCacheTime = now;
-            logger.info(`📋 Fetched ${templates.length} approved templates from Meta`);
-            templates.forEach(t => logger.info(`  → ${t.name} | lang=${t.language} | vars=${t.variables.length} | headerFormat=${t.headerFormat}`));
-            return templates;
+            
+            logger.info(`📋 Fetched ${templates.length} total templates from Meta`);
+            return statusFilter === 'ALL' ? templates : templates.filter(t => t.status === statusFilter);
         } catch (err) {
             logger.error('❌ Failed to fetch templates from Meta', { error: err.response?.data || err.message });
             return this._templateCache || [];
+        }
+    }
+
+    // ─── Delete a template from Meta Business API ───
+    async deleteTemplate(name) {
+        try {
+            const businessAccountId = config.whatsapp.businessAccountId;
+            const apiVersion = config.whatsapp.apiVersion;
+            const accessToken = config.whatsapp.accessToken;
+
+            await axios.delete(
+                `https://graph.facebook.com/${apiVersion}/${businessAccountId}/message_templates`,
+                {
+                    params: { name },
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                }
+            );
+            
+            this._templateCache = null;
+            this._templateCacheTime = 0;
+            return { success: true };
+        } catch (err) {
+            logger.error('❌ Failed to delete template', { error: err.response?.data || err.message });
+            throw err;
         }
     }
 }
