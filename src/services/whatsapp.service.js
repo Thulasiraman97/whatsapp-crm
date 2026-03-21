@@ -234,6 +234,32 @@ class WhatsAppService {
         }
     }
 
+    // ─── Create a new template in Meta Business API ───
+    async createTemplate(templateData) {
+        try {
+            const businessAccountId = config.whatsapp.businessAccountId;
+            const apiVersion = config.whatsapp.apiVersion;
+            const accessToken = config.whatsapp.accessToken;
+
+            const res = await axios.post(
+                `https://graph.facebook.com/${apiVersion}/${businessAccountId}/message_templates`,
+                templateData,
+                {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                }
+            );
+
+            // Invalidate cache so it reflects updates sooner
+            this._templateCache = null;
+            this._templateCacheTime = 0;
+            
+            return res.data;
+        } catch (err) {
+            logger.error('❌ Failed to create template', { error: err.response?.data || err.message });
+            throw err;
+        }
+    }
+
     // ─── Fetch all approved templates from Meta Business API ───
     // Results are cached for 5 minutes to avoid hitting rate limits
     async getTemplates() {
