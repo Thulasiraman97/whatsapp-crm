@@ -330,7 +330,12 @@ export default function TemplatesPage({ showToast, onBack }) {
                     {loadingTemplates ? (
                         <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px' }}>Loading templates...</div>
                     ) : templatesList.length === 0 ? (
-                        <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px' }}>No templates found. Create one to get started!</div>
+                        <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px' }}>
+                            <div style={{ marginBottom: '16px' }}>No templates found. Create one to get started!</div>
+                            <button className={styles.submitBtn} style={{ width: 'auto', padding: '10px 24px', fontSize: '14px' }} onClick={handleCreateNew}>
+                                + Create New Template
+                            </button>
+                        </div>
                     ) : (
                         <div style={{ overflowX: 'auto' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
