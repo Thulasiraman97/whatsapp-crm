@@ -68,6 +68,10 @@ if (!fs.existsSync(uploadsDir)) {
 }
 app.use('/api/uploads', express.static(uploadsDir));
 
+// ─── Serve Camp Assets (brochure, poster, refund) publicly ───────────────
+const assetsDir = join(__dirname, '../client/src/assets');
+app.use('/api/assets', express.static(assetsDir));
+
 // ─── Routes ─────────────────────────────────────────
 
 app.use('/', webhookRoutes);       // /webhook

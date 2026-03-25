@@ -22,11 +22,16 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// ─── Asset Paths ───────────────────────────────────────────────────────────
-const ASSETS_DIR = path.join(__dirname, '../../client/src/assets');
-const BROCHURE_PATH = path.join(ASSETS_DIR, 'Broucher.pdf');
-const POSTER_PATH = path.join(ASSETS_DIR, 'poster.png');
-const REFUND_PATH = path.join(ASSETS_DIR, 'Refund.pdf');
+// ─── Message Deduplication (prevents double-processing) ───────────────────
+const processedMessageIds = new Set();
+setInterval(() => processedMessageIds.clear(), 10 * 60 * 1000); // clear every 10 min
+
+// ─── Public Asset URLs (served via Express static) ────────────────────────
+// Files are served at /api/assets/* — server's public base URL is read from env
+const SERVER_BASE_URL = process.env.SERVER_BASE_URL || 'http://localhost:3000';
+const ASSET_URL_BROCHURE = `${SERVER_BASE_URL}/api/assets/Broucher.pdf`;
+const ASSET_URL_REFUND   = `${SERVER_BASE_URL}/api/assets/Refund.pdf`;
+const ASSET_URL_POSTER   = `${SERVER_BASE_URL}/api/assets/poster.png`;
 
 // ─── Course Definitions ────────────────────────────────────────────────────
 const COURSES = {
@@ -58,6 +63,13 @@ class ConversationOrchestrator {
     async handleIncomingMessage(phoneNumber, messageText, messageId, waId, interactiveId = null, messageType = 'text', media = null) {
         try {
             if (messageId) await whatsappService.markAsRead(messageId);
+
+            // ── Deduplicate: skip if we already processed this messageId ──
+            if (messageId && processedMessageIds.has(messageId)) {
+                logger.warn('⚠️ Duplicate webhook message ignored', { messageId });
+                return;
+            }
+            if (messageId) processedMessageIds.add(messageId);
 
             await AnalyticsEvent.create({
                 event_type: 'message_received',
@@ -318,35 +330,38 @@ class ConversationOrchestrator {
 
         await new Promise(r => setTimeout(r, 500));
 
-        // 3. Send brochure PDF
+        // 3. Send brochure PDF via public link
         try {
-            logger.info('📤 Uploading brochure...', { path: BROCHURE_PATH });
-            await whatsappService.sendLocalDocument(phoneNumber, BROCHURE_PATH, 'WeLe_Skillbridge_Brochure.pdf', '📄 WeLe AI Skillbridge Camp 2026 — Program Brochure');
+            await whatsappService.sendDocument(phoneNumber, ASSET_URL_BROCHURE, '📄 WeLe AI Skillbridge Camp 2026 — Program Brochure', 'WeLe_Skillbridge_Brochure.pdf');
             logger.info('✅ Brochure sent', { to: phoneNumber });
         } catch (e) {
-            logger.error('❌ Brochure send failed', { error: e.message, stack: e.stack, meta: e.response?.data });
+            logger.error('❌ Brochure send failed', { error: e.message, meta: e.response?.data });
         }
 
-        await new Promise(r => setTimeout(r, 500));
+        await new Promise(r => setTimeout(r, 400));
 
-        // 4. Send refund PDF
+        // 4. Send refund PDF via public link
         try {
-            logger.info('📤 Uploading refund policy...', { path: REFUND_PATH });
-            await whatsappService.sendLocalDocument(phoneNumber, REFUND_PATH, 'WeLe_Refund_Policy.pdf', '📋 WeLe AI Skillbridge Camp 2026 — Refund Policy');
+            await whatsappService.sendDocument(phoneNumber, ASSET_URL_REFUND, '📋 WeLe AI Skillbridge Camp 2026 — Refund Policy', 'WeLe_Refund_Policy.pdf');
             logger.info('✅ Refund policy sent', { to: phoneNumber });
         } catch (e) {
-            logger.error('❌ Refund policy send failed', { error: e.message, stack: e.stack, meta: e.response?.data });
+            logger.error('❌ Refund policy send failed', { error: e.message, meta: e.response?.data });
         }
 
-        await new Promise(r => setTimeout(r, 500));
+        await new Promise(r => setTimeout(r, 400));
 
-        // 5. Send poster image
+        // 5. Send poster image via public link
         try {
-            logger.info('📤 Uploading poster...', { path: POSTER_PATH });
-            await whatsappService.sendLocalImage(phoneNumber, POSTER_PATH, '🏕️ WeLe AI Skillbridge Camp 2026');
+            await whatsappService.client.post('/messages', {
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to: phoneNumber,
+                type: 'image',
+                image: { link: ASSET_URL_POSTER, caption: '🏕️ WeLe AI Skillbridge Camp 2026' },
+            });
             logger.info('✅ Poster sent', { to: phoneNumber });
         } catch (e) {
-            logger.error('❌ Poster send failed', { error: e.message, stack: e.stack, meta: e.response?.data });
+            logger.error('❌ Poster send failed', { error: e.message, meta: e.response?.data });
         }
 
         // 6. Admin alert
@@ -391,16 +406,20 @@ class ConversationOrchestrator {
         const history = conversation.messages.slice(-10).map(m => ({
             role: m.role, content: m.content,
         }));
-        const response = await llmService.generateSalesResponse(history, lead.toObject());
+        // Generate AI response (for context/intent) but do NOT send it as a text —
+        // instead always send the 3 course CTA messages directly to avoid duplicates.
+        await this._sendCourseCTAMessages(phoneNumber);
 
-        // After AI reply, send 3 separate course CTA messages
-        if (response.suggested_action === 'show_tracks' || response.cta_type === 'show_all_tracks' || !lead.interested_course) {
-            setTimeout(async () => {
-                try { await this._sendCourseCTAMessages(phoneNumber); } catch (e) { /* skip */ }
-            }, 1500);
-        }
-
-        return response;
+        // Return isInteractive:true so the outer handler skips sendText
+        return {
+            reply: '[Course CTA sent]',
+            isInteractive: true,
+            intent: 'cold',
+            sentiment: 'neutral',
+            confidence: 0.9,
+            detected_info: {},
+            suggested_action: 'none',
+        };
     }
 
     // ─── RAG handler ──────────────────────────────────
