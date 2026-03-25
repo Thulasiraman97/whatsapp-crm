@@ -193,6 +193,32 @@ class WhatsAppService {
         }
     }
 
+    // ─── Upload a local file to Meta, returns media_id ──────────────────────
+    async uploadLocalFile(localFilePath, mimeType, filename) {
+        try {
+            const fs = (await import('fs')).default;
+            const fileBuffer = fs.readFileSync(localFilePath);
+            const mediaId = await this.uploadMedia(fileBuffer, mimeType, filename);
+            logger.info('📂 Local file uploaded to Meta', { localFilePath, mediaId });
+            return mediaId;
+        } catch (err) {
+            logger.error('❌ Local file upload failed', { localFilePath, error: err.message });
+            throw err;
+        }
+    }
+
+    // ─── Send a local PDF document to a WhatsApp user ───────────────────────
+    async sendLocalDocument(to, localFilePath, filename, caption = '') {
+        const mediaId = await this.uploadLocalFile(localFilePath, 'application/pdf', filename);
+        return this.sendMedia(to, 'document', mediaId, caption, filename);
+    }
+
+    // ─── Send a local image to a WhatsApp user ───────────────────────────────
+    async sendLocalImage(to, localFilePath, caption = '') {
+        const mediaId = await this.uploadLocalFile(localFilePath, 'image/png', 'poster.png');
+        return this.sendMedia(to, 'image', mediaId, caption);
+    }
+
     // ─── Create a new WhatsApp message template ────────────
     async createTemplate(templateData) {
         try {
