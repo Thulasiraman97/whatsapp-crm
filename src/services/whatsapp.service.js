@@ -3,6 +3,8 @@
 // Handles all outbound communication
 // ============================================
 import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
 import config from '../config/index.js';
 import logger from '../utils/logger.js';
 
@@ -193,29 +195,39 @@ class WhatsAppService {
         }
     }
 
-    // ─── Upload a local file to Meta, returns media_id ──────────────────────
+    // ─── Upload a local file to Meta, returns media_id ───────────────────────
     async uploadLocalFile(localFilePath, mimeType, filename) {
-        try {
-            const fs = (await import('fs')).default;
-            const fileBuffer = fs.readFileSync(localFilePath);
-            const mediaId = await this.uploadMedia(fileBuffer, mimeType, filename);
-            logger.info('📂 Local file uploaded to Meta', { localFilePath, mediaId });
-            return mediaId;
-        } catch (err) {
-            logger.error('❌ Local file upload failed', { localFilePath, error: err.message });
+        const resolvedPath = path.resolve(localFilePath);
+        logger.info('📂 Checking local file for upload', { resolvedPath, mimeType, filename });
+
+        if (!fs.existsSync(resolvedPath)) {
+            const err = new Error(`File not found: ${resolvedPath}`);
+            logger.error('❌ Local file does not exist', { resolvedPath });
             throw err;
         }
+
+        const fileBuffer = fs.readFileSync(resolvedPath);
+        logger.info('📄 File read from disk', { resolvedPath, bytes: fileBuffer.length });
+
+        const mediaId = await this.uploadMedia(fileBuffer, mimeType, filename);
+        logger.info('✅ Local file uploaded to Meta', { resolvedPath, mediaId });
+        return mediaId;
     }
 
     // ─── Send a local PDF document to a WhatsApp user ───────────────────────
     async sendLocalDocument(to, localFilePath, filename, caption = '') {
+        logger.info('📤 sendLocalDocument called', { to, localFilePath, filename, caption });
         const mediaId = await this.uploadLocalFile(localFilePath, 'application/pdf', filename);
         return this.sendMedia(to, 'document', mediaId, caption, filename);
     }
 
     // ─── Send a local image to a WhatsApp user ───────────────────────────────
     async sendLocalImage(to, localFilePath, caption = '') {
-        const mediaId = await this.uploadLocalFile(localFilePath, 'image/png', 'poster.png');
+        logger.info('📤 sendLocalImage called', { to, localFilePath, caption });
+        const ext = path.extname(localFilePath).toLowerCase();
+        const mimeType = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+        const filename = path.basename(localFilePath);
+        const mediaId = await this.uploadLocalFile(localFilePath, mimeType, filename);
         return this.sendMedia(to, 'image', mediaId, caption);
     }
 
