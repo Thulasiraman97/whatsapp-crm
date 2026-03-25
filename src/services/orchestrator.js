@@ -228,29 +228,68 @@ class ConversationOrchestrator {
         return false;
     }
 
-    // ─── Send 3 Course CTA Buttons ──────────────────────
-    async _sendCourseCTAButtons(phoneNumber) {
+    // ─── Send 3 Separate Course Messages each with its own CTA ───────────────
+    async _sendCourseCTAMessages(phoneNumber) {
+        // Intro message first
         try {
-            const body = `🎓 *WeLe AI Skillbridge Camp 2026*\n\nChoose a course below to express your interest — our team will call you within *30 minutes* to help you enroll!\n\n🔥 *Summer Offer: ₹3,999 per course* (Normal value ₹25,000+)\n⏰ Offer valid only until *April 10, 2026*`;
+            await whatsappService.sendText(
+                phoneNumber,
+                `🏕️ *WeLe AI Skillbridge Camp 2026*\n\nHere are our 3 premium 4-week career transformation programs — each valued at ₹25,000+, available this summer for just *₹3,999 per course*.\n\n⏰ Offer valid only until *April 10, 2026*. Tap *I'm Interested* on whichever course excites you!`
+            );
+        } catch (e) {
+            logger.error('❌ Course intro msg failed', { error: e.message });
+        }
 
+        // Wait a moment before sending individual course messages
+        await new Promise(r => setTimeout(r, 800));
+
+        // Course 1
+        try {
             await whatsappService.sendButtons(
                 phoneNumber,
-                body,
-                [
-                    { id: 'course_1', title: "I'm Interested – Applied AI" },
-                    { id: 'course_2', title: "I'm Interested – Full Stack" },
-                    { id: 'course_3', title: "I'm Interested – Automation" },
-                ],
-                '📚 Pick Your Course',
-                'Tap to register interest'
+                `📚 *Applied AI for Academic & Professional Excellence*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Build your own AI workspace, smart research assistant, AI-powered note tools, and a professional career portfolio using the latest AI tools — for any student across any stream.`,
+                [{ id: 'course_1', title: "I'm Interested" }],
+                '📚 Course 1 of 3',
+                '4 Weeks • Hands-On • Career-Focused'
             );
-            logger.info('📤 Course CTA buttons sent', { to: phoneNumber });
-        } catch (err) {
-            logger.error('❌ Failed to send course CTA buttons', { error: err.message });
+        } catch (e) {
+            logger.error('❌ Course 1 CTA failed', { error: e.message });
         }
+
+        await new Promise(r => setTimeout(r, 600));
+
+        // Course 2
+        try {
+            await whatsappService.sendButtons(
+                phoneNumber,
+                `🚀 *Full Stack Development with AI (Vibe Coding)*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Create a live personal portfolio website, web apps, and deploy real projects using AI-assisted coding tools like GitHub Copilot, Claude Code, and Antigravity. Build faster. Ship smarter.`,
+                [{ id: 'course_2', title: "I'm Interested" }],
+                '🚀 Course 2 of 3',
+                '4 Weeks • Build & Deploy • Job-Ready'
+            );
+        } catch (e) {
+            logger.error('❌ Course 2 CTA failed', { error: e.message });
+        }
+
+        await new Promise(r => setTimeout(r, 600));
+
+        // Course 3
+        try {
+            await whatsappService.sendButtons(
+                phoneNumber,
+                `🤖 *AI Agent Workflow Automation*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Build working AI agents and automation workflows using n8n and OpenClaw — including a Gmail Connect Agent, Lead Capture Agent, and Task Reminder Agent. Turn repetitive work into automated systems.`,
+                [{ id: 'course_3', title: "I'm Interested" }],
+                '🤖 Course 3 of 3',
+                '4 Weeks • AI Agents • Automation Portfolio'
+            );
+        } catch (e) {
+            logger.error('❌ Course 3 CTA failed', { error: e.message });
+        }
+
+        logger.info('📤 All 3 course CTA messages sent', { to: phoneNumber });
     }
 
-    // ─── Handle Course CTA: send assets + admin alert ────
+    // ─── Handle Course CTA: send assets + admin alert ─────────────────────────
     async _handleCourseCTA(phoneNumber, lead, conversation, courseId) {
         const course = COURSES[courseId];
         if (!course) return;
@@ -258,53 +297,85 @@ class ConversationOrchestrator {
         logger.info('🎯 Course CTA clicked', { phoneNumber, courseId, course: course.name });
 
         // Update lead
-        lead.interested_course = course.name;
-        await lead.save();
-
-        // Confirmation message
-        const confirmMsg = `🎉 *Great choice!*\n\nYou've selected:\n📚 *${course.name}*\n💰 Summer Offer: *${course.offer}* (Original Value: ${course.value})\n\nOur WeLe counselor will call you within *30 minutes* to help you complete your enrollment!\n\nMeanwhile, here's the program brochure, poster, and refund policy for your reference 👇`;
-        await whatsappService.sendText(phoneNumber, confirmMsg);
-
-        // Send poster image
         try {
+            lead.interested_course = course.name;
+            await lead.save();
+        } catch (e) { logger.warn('⚠️ Lead save failed', { error: e.message }); }
+
+        // 1. Thank you message
+        await whatsappService.sendText(
+            phoneNumber,
+            `🎉 Thank you for choosing *${course.name}*!\n\nYou've taken the first step toward a transformational learning experience. This is a 4-week hands-on program worth *${course.value}*, available to you at the special summer camp price of just *${course.offer}*.\n\nHere's what makes this different — you'll build *real projects*, use *modern AI tools*, and walk away with a *portfolio-ready outcome*, not just a certificate.`
+        );
+
+        await new Promise(r => setTimeout(r, 500));
+
+        // 2. Callback promise message
+        await whatsappService.sendText(
+            phoneNumber,
+            `📞 Our WeLe counselor will call you within *30 minutes* to help you with enrollment, answer your questions, and get you started!\n\nMeanwhile, here's the *program brochure*, *camp poster*, and *refund policy* for your reference 👇`
+        );
+
+        await new Promise(r => setTimeout(r, 500));
+
+        // 3. Send brochure PDF
+        try {
+            logger.info('📤 Uploading brochure...', { path: BROCHURE_PATH });
+            await whatsappService.sendLocalDocument(phoneNumber, BROCHURE_PATH, 'WeLe_Skillbridge_Brochure.pdf', '📄 WeLe AI Skillbridge Camp 2026 — Program Brochure');
+            logger.info('✅ Brochure sent', { to: phoneNumber });
+        } catch (e) {
+            logger.error('❌ Brochure send failed', { error: e.message, stack: e.stack, meta: e.response?.data });
+        }
+
+        await new Promise(r => setTimeout(r, 500));
+
+        // 4. Send refund PDF
+        try {
+            logger.info('📤 Uploading refund policy...', { path: REFUND_PATH });
+            await whatsappService.sendLocalDocument(phoneNumber, REFUND_PATH, 'WeLe_Refund_Policy.pdf', '📋 WeLe AI Skillbridge Camp 2026 — Refund Policy');
+            logger.info('✅ Refund policy sent', { to: phoneNumber });
+        } catch (e) {
+            logger.error('❌ Refund policy send failed', { error: e.message, stack: e.stack, meta: e.response?.data });
+        }
+
+        await new Promise(r => setTimeout(r, 500));
+
+        // 5. Send poster image
+        try {
+            logger.info('📤 Uploading poster...', { path: POSTER_PATH });
             await whatsappService.sendLocalImage(phoneNumber, POSTER_PATH, '🏕️ WeLe AI Skillbridge Camp 2026');
-            logger.info('📸 Poster sent', { to: phoneNumber });
-        } catch (e) { logger.warn('⚠️ Could not send poster', { error: e.message }); }
+            logger.info('✅ Poster sent', { to: phoneNumber });
+        } catch (e) {
+            logger.error('❌ Poster send failed', { error: e.message, stack: e.stack, meta: e.response?.data });
+        }
 
-        // Send brochure PDF
-        try {
-            await whatsappService.sendLocalDocument(phoneNumber, BROCHURE_PATH, 'WeLe_Skillbridge_Camp_Brochure.pdf', '📄 Program Brochure – WeLe AI Skillbridge Camp 2026');
-            logger.info('📄 Brochure sent', { to: phoneNumber });
-        } catch (e) { logger.warn('⚠️ Could not send brochure', { error: e.message }); }
-
-        // Send refund policy PDF
-        try {
-            await whatsappService.sendLocalDocument(phoneNumber, REFUND_PATH, 'WeLe_Refund_Policy.pdf', '📋 Refund Policy – WeLe AI Skillbridge Camp 2026');
-            logger.info('📋 Refund policy sent', { to: phoneNumber });
-        } catch (e) { logger.warn('⚠️ Could not send refund policy', { error: e.message }); }
-
-        // Admin alert
-        const adminPhone = process.env.ADMIN_PHONE;
+        // 6. Admin alert
+        const adminPhone = config.adminPhone;
         if (adminPhone) {
-            const adminMsg = `🚨 *New Course Interest!*\n\n📱 Phone: +${phoneNumber}\n👤 Name: ${lead.name || 'Unknown'}\n📚 Course: *${course.name}*\n💰 Price: ${course.offer}\n\n⚡ Please call this lead within 30 minutes!`;
+            const adminMsg = `🚨 *New Course Interest — Skillbridge Camp 2026!*\n\n📱 Phone: +${phoneNumber}\n👤 Name: ${lead.name || 'Unknown'}\n📚 Course: *${course.name}*\n💰 Offer Price: ${course.offer}\n\n⚡ Please call this lead within 30 minutes to assist enrollment!`;
             try {
                 await whatsappService.sendText(adminPhone, adminMsg);
                 logger.info('📞 Admin alert sent', { adminPhone, courseId });
-            } catch (e) { logger.warn('⚠️ Could not send admin alert', { error: e.message }); }
+            } catch (e) {
+                logger.error('❌ Admin alert failed', { error: e.message });
+            }
         }
 
         // Store in conversation
-        const stored = `[User expressed interest in: ${course.name}]`;
-        conversation.messages.push({ role: 'assistant', content: stored, timestamp: new Date() });
-        conversation.routed_to = 'cta_handled';
-        await conversation.save();
+        try {
+            conversation.messages.push({ role: 'assistant', content: `[User expressed interest in: ${course.name}]`, timestamp: new Date() });
+            conversation.routed_to = 'cta_handled';
+            await conversation.save();
+        } catch (e) { /* skip */ }
 
-        await AnalyticsEvent.create({
-            event_type: 'course_interest',
-            phone_number: phoneNumber,
-            lead_id: lead._id,
-            data: { courseId, courseName: course.name },
-        });
+        try {
+            await AnalyticsEvent.create({
+                event_type: 'course_interest',
+                phone_number: phoneNumber,
+                lead_id: lead._id,
+                data: { courseId, courseName: course.name },
+            });
+        } catch (e) { /* skip */ }
     }
 
     async _handleCustomerSupport(phoneNumber) {
@@ -322,10 +393,10 @@ class ConversationOrchestrator {
         }));
         const response = await llmService.generateSalesResponse(history, lead.toObject());
 
-        // After AI reply, always show the 3 CTA buttons
+        // After AI reply, send 3 separate course CTA messages
         if (response.suggested_action === 'show_tracks' || response.cta_type === 'show_all_tracks' || !lead.interested_course) {
             setTimeout(async () => {
-                try { await this._sendCourseCTAButtons(phoneNumber); } catch (e) { /* skip */ }
+                try { await this._sendCourseCTAMessages(phoneNumber); } catch (e) { /* skip */ }
             }, 1500);
         }
 
@@ -381,7 +452,7 @@ class ConversationOrchestrator {
         try {
             switch (response.suggested_action) {
                 case 'show_tracks':
-                    await this._sendCourseCTAButtons(phoneNumber);
+                    await this._sendCourseCTAMessages(phoneNumber);
                     break;
                 case 'send_brochure':
                     try { await whatsappService.sendLocalImage(phoneNumber, POSTER_PATH, '🏕️ WeLe AI Skillbridge Camp 2026'); } catch (e) { /* skip */ }
