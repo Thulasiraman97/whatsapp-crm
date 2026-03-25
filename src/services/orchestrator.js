@@ -30,8 +30,8 @@ setInterval(() => processedMessageIds.clear(), 10 * 60 * 1000); // clear every 1
 // Files are served at /api/assets/* — server's public base URL is read from env
 const SERVER_BASE_URL = process.env.SERVER_BASE_URL || 'http://localhost:3000';
 const ASSET_URL_BROCHURE = `${SERVER_BASE_URL}/api/assets/Broucher.pdf`;
-const ASSET_URL_REFUND   = `${SERVER_BASE_URL}/api/assets/Refund.pdf`;
-const ASSET_URL_POSTER   = `${SERVER_BASE_URL}/api/assets/poster.png`;
+const ASSET_URL_REFUND = `${SERVER_BASE_URL}/api/assets/Refund.pdf`;
+const ASSET_URL_POSTER = `${SERVER_BASE_URL}/api/assets/poster.png`;
 
 // ─── Course Definitions ────────────────────────────────────────────────────
 const COURSES = {
@@ -261,7 +261,6 @@ class ConversationOrchestrator {
                 phoneNumber,
                 `📚 *Applied AI for Academic & Professional Excellence*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Build your own AI workspace, smart research assistant, AI-powered note tools, and a professional career portfolio using the latest AI tools — for any student across any stream.`,
                 [{ id: 'course_1', title: "I'm Interested" }],
-                '📚 Course 1 of 3',
                 '4 Weeks • Hands-On • Career-Focused'
             );
         } catch (e) {
@@ -276,7 +275,6 @@ class ConversationOrchestrator {
                 phoneNumber,
                 `🚀 *Full Stack Development with AI (Vibe Coding)*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Create a live personal portfolio website, web apps, and deploy real projects using AI-assisted coding tools like GitHub Copilot, Claude Code, and Antigravity. Build faster. Ship smarter.`,
                 [{ id: 'course_2', title: "I'm Interested" }],
-                '🚀 Course 2 of 3',
                 '4 Weeks • Build & Deploy • Job-Ready'
             );
         } catch (e) {
@@ -291,7 +289,6 @@ class ConversationOrchestrator {
                 phoneNumber,
                 `🤖 *AI Agent Workflow Automation*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Build working AI agents and automation workflows using n8n and OpenClaw — including a Gmail Connect Agent, Lead Capture Agent, and Task Reminder Agent. Turn repetitive work into automated systems.`,
                 [{ id: 'course_3', title: "I'm Interested" }],
-                '🤖 Course 3 of 3',
                 '4 Weeks • AI Agents • Automation Portfolio'
             );
         } catch (e) {
