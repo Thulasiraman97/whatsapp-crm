@@ -19,13 +19,20 @@ import { useSocket } from './hooks/useSocket';
 import styles from './App.module.css';
 
 const AUTH_KEY = 'wele_auth';
+const PAGE_KEY = 'wele_page';
 
 export default function App() {
   // ── AUTH STATE ───────────────────────────────────────────────────────
   const [authPhase, setAuthPhase] = useState('checking'); // 'checking' | 'login' | 'app'
 
-  // Page state
-  const [page, setPage] = useState('dashboard'); // 'dashboard' | 'inbox' | 'reports' | 'calls' | 'templates'
+  // Page state — restored from localStorage on refresh
+  const [page, setPageState] = useState('dashboard');
+
+  // Persist page to localStorage whenever it changes
+  function setPage(p) {
+    setPageState(p);
+    localStorage.setItem(PAGE_KEY, p);
+  }
 
   // Inbox state
   const [conversations, setConversations] = useState([]);
@@ -60,13 +67,15 @@ export default function App() {
       try {
         const data = JSON.parse(stored);
         if (data && data.token) {
-          setIsLoggedIn(true);
+          // Restore the last page the user was on
+          const savedPage = localStorage.getItem(PAGE_KEY);
+          if (savedPage) setPageState(savedPage);
           setAuthPhase('app');
           return;
         }
       } catch {}
     }
-    // No auth → go directly to login (skip landing/intro)
+    // No valid auth → go to login
     setAuthPhase('login');
   }, []);
 
