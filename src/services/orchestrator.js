@@ -447,12 +447,15 @@ class ConversationOrchestrator {
             const timeStr = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
             const memberTag = isNewLead ? '🟢 New Member' : '🔁 Duplicate';
 
-            const cliqMessage = `🚨 *New Course Interest Alert!*\n\n📱 Phone Number: +${phoneNumber}\n📚 Course: ${course.name}\n📅 Date: ${dateStr}\n🕐 Time: ${timeStr} (IST)\n👤 Status: ${memberTag}\n\n⚡ User enquired this course. Kindly contact them within TAT time *30 minutes*.`;
+            const cliqMessage = `🚨 New Course Interest Alert!\n\nPhone Number: +${phoneNumber}\nCourse: ${course.name}\nDate: ${dateStr}\nTime: ${timeStr} (IST)\nStatus: ${memberTag}\n\nUser enquired this course. Kindly contact them within TAT time 30 minutes.`;
+
+            const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
+            const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
 
             await axios.post(
-                'https://whats-app-lead-917292448.zohomcp.com/mcp/a7a6ee57cdd40d76bcb18bc4ed527988/message',
+                ZOHO_URL,
                 { text: cliqMessage },
-                { headers: { 'Content-Type': 'application/json' }, timeout: 8000 }
+                { headers: { 'Content-Type': 'application/json' }, timeout: 10000 }
             );
             logger.info('✅ Zoho Cliq notification sent', { phone: phoneNumber, course: course.name });
         } catch (e) {
