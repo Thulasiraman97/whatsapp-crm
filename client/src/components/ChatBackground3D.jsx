@@ -25,19 +25,23 @@ export default function ChatBackground3D({ container }) {
         renderer.shadowMap.enabled = false;
         renderer.setClearColor(0x000000, 0); // fully transparent
         el.appendChild(renderer.domElement);
+        // Canvas must NOT intercept pointer events — let the parent .messages div handle them
+        renderer.domElement.style.pointerEvents = 'none';
 
         // ── Scene & Camera ────────────────────────────────────────
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
         camera.position.set(0, 2, 7);
 
-        // ── Controls (drag/touch) ─────────────────────────────────
-        const controls = new OrbitControls(camera, renderer.domElement);
+        // ── Controls: attach to the PARENT div (.messages), not the canvas ──
+        // This means any click/drag on the background area (around messages) rotates the model
+        const eventTarget = el.parentElement || el;
+        const controls = new OrbitControls(camera, eventTarget);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
         controls.autoRotate = true;
         controls.autoRotateSpeed = 1.2;
-        controls.enableZoom = false;           // no zoom — keeps layout clean
+        controls.enableZoom = false;
         controls.enablePan = false;
 
         // ── Lights ───────────────────────────────────────────────

@@ -362,22 +362,25 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
             </div>
 
             {/* Messages area with 3D interactive background */}
-            <div className={styles.messages}>
-                {/* 3D interactive background — draggable/touchable */}
+            <div className={styles.messages} ref={messagesEndRef.current ? undefined : undefined}>
+                {/* 3D interactive background — draggable/touchable, fills the .messages container */}
                 <ChatBackground3D />
 
-                {/* Messages scroll layer — sits above the 3D canvas */}
-                <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '4px', minHeight: '100%' }}>
+                {/* Messages layer — pointer-events:none so drag clicks reach the 3D canvas */}
+                {/* Each bubble re-enables pointer-events so it stays selectable/clickable */}
+                <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '4px', minHeight: '100%', pointerEvents: 'none' }}>
                 {loadingMessages && messages.length === 0 ? (
-                    <Spinner text="Loading messages..." />
+                    <div style={{ pointerEvents: 'auto' }}><Spinner text="Loading messages..." /></div>
                 ) : messages.length === 0 ? (
-                    <div className={styles.noMsgs}>
+                    <div className={styles.noMsgs} style={{ pointerEvents: 'auto' }}>
                         <div className={styles.noMsgsIcon}>◉</div>
                         <div>No messages yet</div>
                     </div>
                 ) : (
                     messages.map((msg, i) => (
-                        <MessageBubble key={msg._id || i} msg={msg} prevMsg={i > 0 ? messages[i - 1] : null} />
+                        <div key={msg._id || i} style={{ pointerEvents: 'auto' }}>
+                            <MessageBubble msg={msg} prevMsg={i > 0 ? messages[i - 1] : null} />
+                        </div>
                     ))
                 )}
                 <div ref={messagesEndRef} />

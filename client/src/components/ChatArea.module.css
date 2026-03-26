@@ -215,6 +215,12 @@
     flex-direction: column;
     gap: 4px;
     scroll-behavior: smooth;
+    cursor: grab;
+    touch-action: none; /* needed for OrbitControls touch drag */
+}
+
+.messages:active {
+    cursor: grabbing;
 }
 
 .messages::-webkit-scrollbar {
