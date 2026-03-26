@@ -73,43 +73,32 @@ export default function WhatsAppLeads({ showToast, onBack }) {
         }
     };
 
-    const downloadExcel = () => {
-        if (!leads.length) {
-            showToast?.('No data to export', true);
-            return;
-        }
-        
-        const headers = ['Date', 'Time (IST)', 'Name', 'Phone', 'Course', 'Status', 'Number Status', 'Remarks'];
-        const csvRows = [headers.join(',')];
-        
-        leads.forEach(lead => {
-            const dateObj = new Date(lead.date);
-            const dateStr = dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
-            const timeStr = dateObj.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute:'2-digit' });
+    const downloadExcel = async () => {
+        try {
+            showToast?.('⏳ Generating Excel report...');
+            const res = await fetch('/api/whatsapp-leads/export');
+            if (!res.ok) throw new Error('Export failed');
             
-            const row = [
-                `"${dateStr}"`,
-                `"${timeStr}"`,
-                `"${lead.name || ''}"`,
-                `"${lead.phone_number || ''}"`,
-                `"${lead.course || ''}"`,
-                `"${lead.status || ''}"`,
-                `"${lead.number_status || ''}"`,
-                `"${(lead.remarks || '').replace(/"/g, '""')}"`
-            ];
-            csvRows.push(row.join(','));
-        });
-
-        const csvString = csvRows.join('\n');
-        const blob = new Blob([csvString], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `WhatsApp_Leads_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            
+            let filename = `WhatsApp_Leads.xlsx`;
+            const disposition = res.headers.get('content-disposition');
+            if (disposition && disposition.indexOf('attachment') !== -1) {
+                const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+                if (matches != null && matches[1]) filename = matches[1].replace(/['"]/g, '');
+            }
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+            showToast?.('✅ Excel downloaded successfully');
+        } catch (err) {
+            showToast?.('❌ Export failed', true);
+        }
     };
 
     return (
@@ -122,17 +111,14 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                 )}
             </div>
 
-            <div className={styles.pageHeader}>
+            <div style={{ marginBottom: '28px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                    <h2 className={styles.pageTitle} style={{ color: '#3b82f6' }}>
+                    <h2 style={{ fontSize: '26px', fontWeight: '800', margin: '0', padding: '0', color: '#1e293b', letterSpacing: '-0.5px' }}>
                         WhatsApp Leads
                     </h2>
-                    <p className={styles.pageDesc} style={{ color: '#475569' }}>Real-time leads from Skillbridge Camp CTA interactions</p>
+                    <p style={{ fontSize: '14px', margin: '4px 0 0 0', color: '#475569' }}>Real-time leads from Skillbridge Camp CTA interactions</p>
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>
-                    <button className={styles.refreshBtn} onClick={downloadExcel} style={{ color: '#10b981', borderColor: 'rgba(16,185,129,0.3)', background: 'rgba(16,185,129,0.05)' }}>
-                        ⬇️ Download Excel
-                    </button>
                     <button className={styles.refreshBtn} onClick={() => fetchLeads(page)}>
                         <span className={styles.refreshIcon}>↻</span> Refresh
                     </button>
