@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
  * as an interactive, draggable background inside the chat messages area.
  * Transparent background so messages appear on top.
  */
-export default function ChatBackground3D({ container }) {
+export default function ChatBackground3D({ orbitRef }) {
     const mountRef = useRef(null);
 
     useEffect(() => {
@@ -33,9 +33,9 @@ export default function ChatBackground3D({ container }) {
         const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
         camera.position.set(0, 2, 7);
 
-        // ── Controls: attach to the PARENT div (.messages), not the canvas ──
-        // This means any click/drag on the background area (around messages) rotates the model
-        const eventTarget = el.parentElement || el;
+        // ── Controls: attach to the messages div (via orbitRef) so dragging
+        // anywhere in the chat background rotates the model
+        const eventTarget = orbitRef?.current || el.parentElement || el;
         const controls = new OrbitControls(camera, eventTarget);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
@@ -199,7 +199,7 @@ export default function ChatBackground3D({ container }) {
                 position: 'absolute',
                 inset: 0,
                 zIndex: 0,
-                pointerEvents: 'auto',   // allow drag/orbit
+                pointerEvents: 'none',  // canvas never blocks — orbitRef target handles events
                 overflow: 'hidden',
             }}
         />

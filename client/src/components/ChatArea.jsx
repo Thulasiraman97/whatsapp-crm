@@ -29,6 +29,7 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
     const imageInputRef = useRef(null);
     const documentInputRef = useRef(null);
     const audioInputRef = useRef(null);
+    const messagesContainerRef = useRef(null); // for 3D OrbitControls target
 
     // Audio recording refs
     const streamRef = useRef(null);
@@ -312,7 +313,10 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
 
     return (
         <div className={styles.area} style={{ display: 'flex' }}>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden', position: 'relative' }}>
+            {/* 3D background — fixed behind everything, does NOT scroll with messages */}
+            <ChatBackground3D orbitRef={messagesContainerRef} />
+
             {/* Header */}
             <div className={styles.header}>
                 <div className={styles.headerLeft}>
@@ -361,11 +365,8 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
                 </div>
             </div>
 
-            {/* Messages area with 3D interactive background */}
-            <div className={styles.messages} ref={messagesEndRef.current ? undefined : undefined}>
-                {/* 3D interactive background — draggable/touchable, fills the .messages container */}
-                <ChatBackground3D />
-
+            {/* Messages area — 3D canvas is a sibling above, not inside this div */}
+            <div className={styles.messages} ref={messagesContainerRef}>
                 {/* Messages layer — pointer-events:none so drag clicks reach the 3D canvas */}
                 {/* Each bubble re-enables pointer-events so it stays selectable/clickable */}
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '4px', minHeight: '100%', pointerEvents: 'none' }}>
