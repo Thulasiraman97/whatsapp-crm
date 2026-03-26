@@ -793,6 +793,50 @@ router.get('/whatsapp-leads', async (req, res) => {
     }
 });
 
+router.get('/whatsapp-leads/export', async (req, res) => {
+    try {
+        const leads = await WhatsAppLead.find().sort({ date: -1 });
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('WhatsApp Leads');
+        worksheet.columns = [
+            { header: 'Date', key: 'date', width: 14 },
+            { header: 'Time (IST)', key: 'time', width: 14 },
+            { header: 'User Name', key: 'name', width: 22 },
+            { header: 'Phone Number', key: 'phone_number', width: 18 },
+            { header: 'Interested Course', key: 'course', width: 32 },
+            { header: 'Lead Status', key: 'status', width: 18 },
+            { header: 'Number Status', key: 'number_status', width: 16 },
+            { header: 'Remarks', key: 'remarks', width: 40 }
+        ];
+
+        leads.forEach(l => {
+            const dateObj = new Date(l.date);
+            const formattedDate = dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+            const formattedTime = dateObj.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+
+            worksheet.addRow({
+                date: formattedDate,
+                time: formattedTime,
+                name: l.name,
+                phone_number: l.phone_number,
+                course: l.course,
+                status: l.status,
+                number_status: l.number_status,
+                remarks: l.remarks
+            });
+        });
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument/spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="WhatsApp_Leads_${new Date().getTime()}.xlsx"`);
+        res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+
+        await workbook.xlsx.write(res);
+        res.end();
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
 router.put('/whatsapp-leads/:id', async (req, res) => {
     try {
         const lead = await WhatsAppLead.findByIdAndUpdate(
