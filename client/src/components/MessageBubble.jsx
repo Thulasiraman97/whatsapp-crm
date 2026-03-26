@@ -193,15 +193,21 @@ export default function MessageBubble({ msg, prevMsg }) {
         // ── Template ───────────────────────────────────────
         if (mt === 'template') {
             const templateName = msg.metadata?.template_name || 'Template';
-            // Strip internal brackets from content for a cleaner display (for backwards compat)
-            const displayContent = msg.content
+
+            // Priority: use stored template_body from metadata (set at send time)
+            // Fallback: strip internal bracket tokens from msg.content
+            const bodyFromMeta = msg.metadata?.template_body;
+            const bodyFromContent = msg.content
                 ?.replace(/\[Template sent: [^\]]+\]/g, '')
                 ?.replace(/\[Bulk Template: [^\]]+\]/g, '')
                 ?.replace(/\[Bulk Send\]/g, '')
+                ?.replace(/\[Template: [^\]]+\]/g, '')
                 ?.replace(/Campaign ID: \S+/g, '')
                 ?.replace(/Variables: /g, '')
                 ?.trim();
-                
+
+            const displayContent = bodyFromMeta || bodyFromContent || '';
+
             const headerFormat = msg.metadata?.template_header_format;
             const headerUrl = msg.metadata?.template_header_url;
             const buttons = msg.metadata?.template_buttons || [];
@@ -224,31 +230,32 @@ export default function MessageBubble({ msg, prevMsg }) {
                             <video src={headerUrl} controls style={{ width: '100%', display: 'block', maxHeight: '200px' }} />
                         </div>
                     )}
-                    {/* Document Header fallback */}
                     {headerFormat === 'DOCUMENT' && headerUrl && (
                         <div style={{ marginBottom: '8px', padding: '8px', background: '#f1f5f9', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span>📄</span> <a href={headerUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0ea5e9', textDecoration: 'none', fontSize: '13px' }}>View attached document</a>
                         </div>
                     )}
-                    
+
                     {/* Text Body */}
                     {displayContent ? (
-                        <div className={styles.templateBody} style={{ whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>{displayContent}</div>
+                        <div className={styles.templateBody} style={{ whiteSpace: 'pre-wrap', lineHeight: '1.6' }}>{displayContent}</div>
                     ) : (
-                        <div className={styles.templateBody} style={{ color: '#888', fontStyle: 'italic', fontSize: '13px' }}>[Media / No body text]</div>
+                        <div className={styles.templateBody} style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '13px' }}>
+                            Template sent — body not available for preview
+                        </div>
                     )}
-                    
+
                     {/* Action Buttons */}
                     {buttons.length > 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '12px' }}>
                             {buttons.map((btn, idx) => (
                                 <div key={idx} style={{
-                                    padding: '8px', 
-                                    background: '#f8fafc', 
-                                    border: '1px solid #e2e8f0', 
-                                    borderRadius: '6px', 
-                                    color: '#0284c7', 
-                                    fontWeight: '500', 
+                                    padding: '8px',
+                                    background: '#f8fafc',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: '6px',
+                                    color: '#0284c7',
+                                    fontWeight: '500',
                                     fontSize: '13px',
                                     display: 'flex',
                                     justifyContent: 'center',

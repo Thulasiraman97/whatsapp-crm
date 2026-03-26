@@ -499,8 +499,13 @@ router.post('/send-message', async (req, res) => {
             const templateInfo = allTemplates.find(t => t.name === template_name);
             
             if (templateInfo) {
-                // Determine text body
-                content = templateInfo.preview || `[Template: ${template_name}]`;
+                // Body text — this is the actual readable content
+                const bodyText = templateInfo.preview || '';
+                content = bodyText || `[Template: ${template_name}]`;
+                
+                // Store body separately so MessageBubble can always show it
+                metadata.template_body = bodyText;
+                metadata.template_name = template_name;
                 
                 // Add buttons
                 if (templateInfo.buttons && templateInfo.buttons.length > 0) {
@@ -516,8 +521,8 @@ router.post('/send-message', async (req, res) => {
                     if (bodyComponent && bodyComponent.parameters) {
                         bodyComponent.parameters.forEach((param, idx) => {
                             if (param.type === 'text') {
-                                // Meta replaces {{1}}, {{2}}...
                                 content = content.replace(new RegExp(`\\{\\{${idx + 1}\\}\\}`, 'g'), param.text);
+                                metadata.template_body = metadata.template_body?.replace(new RegExp(`\\{\\{${idx + 1}\\}\\}`, 'g'), param.text);
                             }
                         });
                     }
