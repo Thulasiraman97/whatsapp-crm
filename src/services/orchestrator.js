@@ -200,43 +200,27 @@ class ConversationOrchestrator {
                 return;
             }
 
-            // 4. Enrollment interest (join/enroll/offer/interested) → show course CTAs
-            const isInterested = INTEREST_KEYWORDS.some(p => p.test(messageText || ''));
-            if (isInterested || intent.intent === 'enrollment_intent' || intent.intent === 'offer_interest' || intent.intent === 'skillbridge_inquiry') {
-                logger.info('💡 Enrollment interest detected — sending course CTAs', { phone: phoneNumber, intent: intent.intent });
-                await this._sendCourseCTAMessages(phoneNumber);
-                conversation.messages.push({ role: 'assistant', content: '[Course CTA messages sent]', timestamp: new Date() });
-                conversation.routed_to = 'cta_sent';
+            // 4. EVERY OTHER MESSAGE → Go to LLM (Sales AI)
+            // We removed the keyword-forced CTA routing so the bot only sends the template once,
+            // or when the LLM specifically asks for it via cta_type: 'show_all_tracks'.
+            logger.info('🧠 Routing to LLM', { phone: phoneNumber, intent: intent.intent });
+            const response = await this._handleWeleKnowledge(phoneNumber, lead, conversation);
+            
+            if (response && !response.isInteractive) {
+                await whatsappService.sendText(phoneNumber, response.reply);
+                conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
+                conversation.sentiment = response.sentiment || 'neutral';
                 await conversation.save();
-                return;
-            }
-
-            // 5. WeLe knowledge questions → LLM answers from knowledge base
-            const isKnowledgeQ = ['wele_info', 'course_inquiry', 'features_inquiry', 'event_inquiry',
-                'pricing_inquiry', 'deadline_inquiry', 'refund_inquiry'].includes(intent.intent);
-            if (isKnowledgeQ || intent.intent !== 'general') {
-                logger.info('🧠 WeLe knowledge question — routing to LLM', { phone: phoneNumber, intent: intent.intent });
-                const response = await this._handleWeleKnowledge(phoneNumber, lead, conversation);
-                if (response && !response.isInteractive) {
-                    await whatsappService.sendText(phoneNumber, response.reply);
-                    conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
-                    conversation.sentiment = response.sentiment || 'neutral';
-                    await conversation.save();
-                    if (response.cta_type && response.cta_type !== 'none') {
-                        await new Promise(r => setTimeout(r, 600));
-                        await this._sendCourseCTAMessages(phoneNumber);
-                    }
-                    if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
+                
+                // ONLY send CTA template if LLM explicitly sets show_all_tracks
+                if (response.cta_type === 'show_all_tracks') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._sendCourseCTAMessages(phoneNumber);
                 }
-                return response;
+                
+                if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
             }
-
-            // 6. Default: show course CTAs (greeter, unknown message)
-            logger.info('🎯 Default route — sending course CTAs', { phone: phoneNumber });
-            await this._sendCourseCTAMessages(phoneNumber);
-            conversation.messages.push({ role: 'assistant', content: '[Course CTAs sent — default route]', timestamp: new Date() });
-            await conversation.save();
-            return;
+            return response;
 
         } catch (err) {
             logger.error('❌ Orchestrator error', { phone: phoneNumber, error: err.message });
@@ -270,15 +254,15 @@ class ConversationOrchestrator {
     // Much cleaner than 3 separate button messages — all 3 courses in one card
     async _sendCourseCTAMessages(phoneNumber) {
         const bodyText =
-            `🏕️ *WeLe AI Skillbridge Camp 2026*\n\n` +
-            `Premium 4-week career transformation programs — each worth *₹25,000+*, yours this summer for just *₹3,999* per program.\n\n` +
-            `📚 *Applied AI for Academic & Professional Excellence*\n` +
+            `🏕️ WeLe AI Skillbridge Camp 2026\n\n` +
+            `Premium 4-week career transformation programs — each worth Rs 25,000+, yours this summer for just Rs 3,999 per program.\n\n` +
+            `📚 Applied AI for Academic & Professional Excellence\n` +
             `Build your AI workspace, research tools & career portfolio.\n\n` +
-            `🚀 *Full Stack Development with AI (Vibe Coding)*\n` +
+            `🚀 Full Stack Development with AI (Vibe Coding)\n` +
             `Build & deploy a live portfolio website, web apps & projects.\n\n` +
-            `🤖 *AI Agent Workflow Automation*\n` +
+            `🤖 AI Agent Workflow Automation\n` +
             `Build real AI agents & automation workflows using n8n.\n\n` +
-            `⏰ Offer ends *April 10, 2026* — tap below to choose your program! 👇`;
+            `⏰ Offer ends April 10, 2026 — tap below to choose your program! 👇`;
 
         const sections = [
             {
@@ -446,13 +430,13 @@ class ConversationOrchestrator {
         return { reply: "[Sent support options]", isInteractive: true, intent: 'support', sentiment: 'neutral', confidence: 1 };
     }
 
-    // ─── First-ever welcome: Skillbridge intro + 3 course CTAs + brochure/poster
+    // ─── First-ever welcome: Skillbridge intro + course CTAs + brochure/poster
     async _sendFirstWelcome(phoneNumber) {
         // Welcome text
         try {
             await whatsappService.sendText(
                 phoneNumber,
-                `👋 *Welcome to WeLe IntelliTech!*\n\nI'm *WeLe AI Assisted* — your smart learning guide. 🎓\n\nWe're excited to introduce our flagship offer this summer!\n\n🏕️ *WeLe AI Skillbridge Camp 2026* — 3 premium 4-week career transformation programs, each worth ₹25,000+ available for just *₹3,999* per course.\n\n⏰ Offer ends *April 10, 2026*. Here are the 3 programs — tap *I'm Interested* on the one you'd like to join! 👇`
+                `👋 Thanks for reaching out to WeLe IntelliTech!\n\nI'm WeLe AI Assisted — your smart learning guide.\n\nWe're excited to introduce our flagship offer this summer! WeLe AI Skillbridge Camp 2026 features 3 premium 4-week career transformation programs, each worth Rs 25,000+, available for just Rs 3,999 per program.\n\nOffer ends April 10, 2026. Here are the 3 programs — please select the one you'd like to join from the menu below! 👇`
             );
         } catch (e) {
             logger.error('❌ First welcome msg failed', { error: e.message });
