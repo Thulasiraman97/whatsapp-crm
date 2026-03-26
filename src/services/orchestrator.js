@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import Conversation from '../models/Conversation.js';
-import llmService from './llm.service.js';
+import llmService, { INTEREST_KEYWORDS } from './llm.service.js';
 import ragService from './rag.service.js';
 import crmEngine from './crm.engine.js';
 import whatsappService from './whatsapp.service.js';
@@ -152,7 +152,29 @@ class ConversationOrchestrator {
             const scoreDelta = crmEngine.getScoreDelta(intent.intent);
             if (scoreDelta) await crmEngine.updateLeadScore(phoneNumber, scoreDelta);
 
-            // Handle direct track selections via text
+            // ── ROUTING LOGIC ──────────────────────────────────────────────
+            // Priority order:
+            // 1. Human escalation request
+            // 2. Track-specific interest (text-based) → _handleCourseCTA
+            // 3. FIRST-EVER message → Skillbridge welcome + 3 course CTAs + docs
+            // 4. Enrollment interest keywords → show 3 course CTAs
+            // 5. WeLe questions (about company, courses, features, events) → LLM answer
+            // 6. Sales AI default (show course CTAs)
+
+            const lowerMsg = (messageText || '').toLowerCase().trim();
+
+            // 1. Human escalation
+            if (lowerMsg === 'agent' || lowerMsg === 'human' || lowerMsg.includes('talk to someone') || intent.intent === 'customer_support') {
+                const response = await this._handleHumanEscalation(phoneNumber, lead, conversation, messageText);
+                if (response && !response.isInteractive) {
+                    await whatsappService.sendText(phoneNumber, response.reply);
+                    conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
+                    await conversation.save();
+                }
+                return response;
+            }
+
+            // 2. Track-specific interest via text
             if (intent.intent === 'interested_track1') {
                 await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_1');
                 return;
@@ -166,63 +188,67 @@ class ConversationOrchestrator {
                 return;
             }
 
-            const route = this._determineRoute(messageText, intent, lead);
-            conversation.routed_to = route;
-            conversation.detected_intents.push(intent.intent);
-            await conversation.save();
-
-            let response;
-            switch (route) {
-                case 'human_agent':
-                    response = await this._handleHumanEscalation(phoneNumber, lead, conversation, messageText);
-                    break;
-                case 'customer_support':
-                    response = await this._handleCustomerSupport(phoneNumber);
-                    break;
-                case 'rag_ai':
-                    response = await this._handleRAG(phoneNumber, lead, conversation, messageText);
-                    break;
-                case 'sales_ai':
-                default:
-                    response = await this._handleSalesAI(phoneNumber, lead, conversation);
-                    break;
-            }
-
-            if (response && !response.isInteractive) {
-                await whatsappService.sendText(phoneNumber, response.reply);
-
-                conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
-                conversation.sentiment = response.sentiment || 'neutral';
+            // 3. FIRST-EVER message — send Skillbridge welcome + all 3 course CTAs + brochure
+            const totalMessages = conversation.messages.length;
+            const isFirstMessageEver = totalMessages <= 1; // Only the incoming message saved so far
+            if (isFirstMessageEver) {
+                logger.info('🌟 First message from user — sending Skillbridge welcome', { phone: phoneNumber });
+                await this._sendFirstWelcome(phoneNumber);
+                conversation.messages.push({ role: 'assistant', content: '[First welcome + Skillbridge CTA sent]', timestamp: new Date() });
+                conversation.routed_to = 'first_welcome';
                 await conversation.save();
-
-                if (response.detected_info) {
-                    await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
-                }
-
-                await this._handleSuggestedAction(phoneNumber, lead, response);
-
-                await AnalyticsEvent.create({
-                    event_type: 'message_sent',
-                    phone_number: phoneNumber,
-                    data: { intent: intent.intent, route, confidence: response.confidence },
-                });
+                return;
             }
 
-            return response;
+            // 4. Enrollment interest (join/enroll/offer/interested) → show course CTAs
+            const isInterested = INTEREST_KEYWORDS.some(p => p.test(messageText || ''));
+            if (isInterested || intent.intent === 'enrollment_intent' || intent.intent === 'offer_interest' || intent.intent === 'skillbridge_inquiry') {
+                logger.info('💡 Enrollment interest detected — sending course CTAs', { phone: phoneNumber, intent: intent.intent });
+                await this._sendCourseCTAMessages(phoneNumber);
+                conversation.messages.push({ role: 'assistant', content: '[Course CTA messages sent]', timestamp: new Date() });
+                conversation.routed_to = 'cta_sent';
+                await conversation.save();
+                return;
+            }
+
+            // 5. WeLe knowledge questions → LLM answers from knowledge base
+            const isKnowledgeQ = ['wele_info', 'course_inquiry', 'features_inquiry', 'event_inquiry',
+                'pricing_inquiry', 'deadline_inquiry', 'refund_inquiry'].includes(intent.intent);
+            if (isKnowledgeQ || intent.intent !== 'general') {
+                logger.info('🧠 WeLe knowledge question — routing to LLM', { phone: phoneNumber, intent: intent.intent });
+                const response = await this._handleWeleKnowledge(phoneNumber, lead, conversation);
+                if (response && !response.isInteractive) {
+                    await whatsappService.sendText(phoneNumber, response.reply);
+                    conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
+                    conversation.sentiment = response.sentiment || 'neutral';
+                    await conversation.save();
+                    if (response.cta_type && response.cta_type !== 'none') {
+                        await new Promise(r => setTimeout(r, 600));
+                        await this._sendCourseCTAMessages(phoneNumber);
+                    }
+                    if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
+                }
+                return response;
+            }
+
+            // 6. Default: show course CTAs (greeter, unknown message)
+            logger.info('🎯 Default route — sending course CTAs', { phone: phoneNumber });
+            await this._sendCourseCTAMessages(phoneNumber);
+            conversation.messages.push({ role: 'assistant', content: '[Course CTAs sent — default route]', timestamp: new Date() });
+            await conversation.save();
+            return;
+
         } catch (err) {
             logger.error('❌ Orchestrator error', { phone: phoneNumber, error: err.message });
         }
     }
 
-    // ─── Determine routing ────────────────────────────
+    // ─── Determine routing (legacy, kept for reference) ──────────────────────
     _determineRoute(messageText, intent, lead) {
-        const lowerMsg = messageText.toLowerCase().trim();
+        const lowerMsg = (messageText || '').toLowerCase().trim();
         if (lowerMsg === 'agent' || lowerMsg === 'human' || lowerMsg.includes('talk to someone'))
             return 'human_agent';
-        if (intent.intent === 'customer_support' || intent.intent === 'complaint')
-            return 'customer_support';
-        if (intent.intent === 'technical_question' || intent.intent === 'course_inquiry')
-            return 'rag_ai';
+        if (intent.intent === 'customer_support') return 'customer_support';
         return 'sales_ai';
     }
 
@@ -240,62 +266,84 @@ class ConversationOrchestrator {
         return false;
     }
 
-    // ─── Send 3 Separate Course Messages each with its own CTA ───────────────
+    // ─── Send course picker as a single WhatsApp List Message ──────────────
+    // Much cleaner than 3 separate button messages — all 3 courses in one card
     async _sendCourseCTAMessages(phoneNumber) {
-        // Intro message first
+        const bodyText =
+            `🏕️ *WeLe AI Skillbridge Camp 2026*\n\n` +
+            `Premium 4-week career transformation programs — each worth *₹25,000+*, yours this summer for just *₹3,999* per program.\n\n` +
+            `📚 *Applied AI for Academic & Professional Excellence*\n` +
+            `Build your AI workspace, research tools & career portfolio.\n\n` +
+            `🚀 *Full Stack Development with AI (Vibe Coding)*\n` +
+            `Build & deploy a live portfolio website, web apps & projects.\n\n` +
+            `🤖 *AI Agent Workflow Automation*\n` +
+            `Build real AI agents & automation workflows using n8n.\n\n` +
+            `⏰ Offer ends *April 10, 2026* — tap below to choose your program! 👇`;
+
+        const sections = [
+            {
+                title: '🎓 Select a Program',
+                rows: [
+                    {
+                        id: 'course_1',
+                        title: '📚 Applied AI',
+                        description: 'AI workspace, research tools & career portfolio — ₹3,999',
+                    },
+                    {
+                        id: 'course_2',
+                        title: '🚀 Full Stack Dev (Vibe Coding)',
+                        description: 'Portfolio website, web apps & live deployment — ₹3,999',
+                    },
+                    {
+                        id: 'course_3',
+                        title: '🤖 AI Agent Automation',
+                        description: 'Build AI agents & automation workflows — ₹3,999',
+                    },
+                ],
+            },
+        ];
+
         try {
-            await whatsappService.sendText(
+            await whatsappService.sendList(
                 phoneNumber,
-                `🏕️ *WeLe AI Skillbridge Camp 2026*\n\nHere are our 3 premium 4-week career transformation programs — each valued at ₹25,000+, available this summer for just *₹3,999 per course*.\n\n⏰ Offer valid only until *April 10, 2026*. Tap *I'm Interested* on whichever course excites you!`
+                bodyText,
+                "🎯 View Programs",
+                sections,
+                '🔥 Summer 2026 Exclusive',
+                '🚀 Transform your career today!'
             );
+            logger.info('📤 Course list picker sent', { to: phoneNumber });
         } catch (e) {
-            logger.error('❌ Course intro msg failed', { error: e.message });
+            logger.error('❌ Course list message failed, falling back to buttons', { error: e.message });
+
+            // ── Fallback: if list fails (older WhatsApp), send 3 compact button messages ──
+            try {
+                await whatsappService.sendButtons(
+                    phoneNumber,
+                    `📚 *Applied AI for Academic & Professional Excellence*\n💰 ₹25,000+ → *₹3,999*\n✅ Build your AI workspace, research tools & career portfolio.`,
+                    [{ id: 'course_1', title: "I'm Interested" }],
+                    '🔥 Future-Proof Your Tech Career!'
+                );
+                await new Promise(r => setTimeout(r, 500));
+                await whatsappService.sendButtons(
+                    phoneNumber,
+                    `🚀 *Full Stack Development with AI (Vibe Coding)*\n💰 ₹25,000+ → *₹3,999*\n✅ Build & deploy a portfolio website, web apps & real projects.`,
+                    [{ id: 'course_2', title: "I'm Interested" }],
+                    '🚀 Unlock High-Paying AI Skills'
+                );
+                await new Promise(r => setTimeout(r, 500));
+                await whatsappService.sendButtons(
+                    phoneNumber,
+                    `🤖 *AI Agent Workflow Automation*\n💰 ₹25,000+ → *₹3,999*\n✅ Build AI agents & automation workflows using n8n and OpenClaw.`,
+                    [{ id: 'course_3', title: "I'm Interested" }],
+                    '💡 Join the AI Revolution Today'
+                );
+            } catch (fallbackErr) {
+                logger.error('❌ Fallback buttons also failed', { error: fallbackErr.message });
+            }
         }
 
-        // Wait a moment before sending individual course messages
-        await new Promise(r => setTimeout(r, 800));
-
-        // Course 1
-        try {
-            await whatsappService.sendButtons(
-                phoneNumber,
-                `📚 *Applied AI for Academic & Professional Excellence*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Build your own AI workspace, smart research assistant, AI-powered note tools, and a professional career portfolio using the latest AI tools — for any student across any stream.`,
-                [{ id: 'course_1', title: "I'm Interested" }],
-                '4 Weeks • Hands-On • Career-Focused'
-            );
-        } catch (e) {
-            logger.error('❌ Course 1 CTA failed', { error: e.message });
-        }
-
-        await new Promise(r => setTimeout(r, 600));
-
-        // Course 2
-        try {
-            await whatsappService.sendButtons(
-                phoneNumber,
-                `🚀 *Full Stack Development with AI (Vibe Coding)*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Create a live personal portfolio website, web apps, and deploy real projects using AI-assisted coding tools like GitHub Copilot, Claude Code, and Antigravity. Build faster. Ship smarter.`,
-                [{ id: 'course_2', title: "I'm Interested" }],
-                '4 Weeks • Build & Deploy • Job-Ready'
-            );
-        } catch (e) {
-            logger.error('❌ Course 2 CTA failed', { error: e.message });
-        }
-
-        await new Promise(r => setTimeout(r, 600));
-
-        // Course 3
-        try {
-            await whatsappService.sendButtons(
-                phoneNumber,
-                `🤖 *AI Agent Workflow Automation*\n\n💰 Value: ₹25,000+ → *Summer Offer: ₹3,999*\n\n✅ Build working AI agents and automation workflows using n8n and OpenClaw — including a Gmail Connect Agent, Lead Capture Agent, and Task Reminder Agent. Turn repetitive work into automated systems.`,
-                [{ id: 'course_3', title: "I'm Interested" }],
-                '4 Weeks • AI Agents • Automation Portfolio'
-            );
-        } catch (e) {
-            logger.error('❌ Course 3 CTA failed', { error: e.message });
-        }
-
-        logger.info('📤 All 3 course CTA messages sent', { to: phoneNumber });
+        logger.info('📤 Course CTA complete', { to: phoneNumber });
     }
 
     // ─── Handle Course CTA: send assets + admin alert ─────────────────────────
@@ -398,16 +446,59 @@ class ConversationOrchestrator {
         return { reply: "[Sent support options]", isInteractive: true, intent: 'support', sentiment: 'neutral', confidence: 1 };
     }
 
-    // ─── Sales AI handler ─────────────────────────────
-    async _handleSalesAI(phoneNumber, lead, conversation) {
-        const history = conversation.messages.slice(-10).map(m => ({
-            role: m.role, content: m.content,
-        }));
-        // Generate AI response (for context/intent) but do NOT send it as a text —
-        // instead always send the 3 course CTA messages directly to avoid duplicates.
-        await this._sendCourseCTAMessages(phoneNumber);
+    // ─── First-ever welcome: Skillbridge intro + 3 course CTAs + brochure/poster
+    async _sendFirstWelcome(phoneNumber) {
+        // Welcome text
+        try {
+            await whatsappService.sendText(
+                phoneNumber,
+                `👋 *Welcome to WeLe IntelliTech!*\n\nI'm *WeLe AI Assisted* — your smart learning guide. 🎓\n\nWe're excited to introduce our flagship offer this summer!\n\n🏕️ *WeLe AI Skillbridge Camp 2026* — 3 premium 4-week career transformation programs, each worth ₹25,000+ available for just *₹3,999* per course.\n\n⏰ Offer ends *April 10, 2026*. Here are the 3 programs — tap *I'm Interested* on the one you'd like to join! 👇`
+            );
+        } catch (e) {
+            logger.error('❌ First welcome msg failed', { error: e.message });
+        }
 
-        // Return isInteractive:true so the outer handler skips sendText
+        await new Promise(r => setTimeout(r, 800));
+        await this._sendCourseCTAMessages(phoneNumber);
+        await new Promise(r => setTimeout(r, 600));
+
+        // Send brochure + poster
+        try {
+            await whatsappService.sendDocument(phoneNumber, ASSET_URL_BROCHURE, '📄 WeLe AI Skillbridge Camp 2026 — Program Brochure', 'WeLe_Skillbridge_Brochure.pdf');
+        } catch (e) {
+            logger.error('❌ First welcome brochure failed', { error: e.message });
+        }
+
+        await new Promise(r => setTimeout(r, 400));
+
+        try {
+            await whatsappService.client.post('/messages', {
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to: phoneNumber,
+                type: 'image',
+                image: { link: ASSET_URL_POSTER, caption: '🏕️ WeLe AI Skillbridge Camp 2026 — Summer Offer ₹3,999 | Ends April 10' },
+            });
+        } catch (e) {
+            logger.error('❌ First welcome poster failed', { error: e.message });
+        }
+
+        logger.info('✅ First welcome sequence complete', { to: phoneNumber });
+    }
+
+    // ─── WeLe Knowledge: answer WeLe questions via LLM ─────────────────────
+    async _handleWeleKnowledge(phoneNumber, lead, conversation) {
+        const history = conversation.messages.slice(-8).map(m => ({
+            role: m.role === 'assistant' ? 'assistant' : 'user',
+            content: m.content || '',
+        })).filter(m => m.content && !m.content.startsWith('['));
+
+        return llmService.generateSalesResponse(history, lead?.toObject ? lead.toObject() : lead);
+    }
+
+    // ─── Sales AI handler (legacy default — sends course CTAs) ───────────────
+    async _handleSalesAI(phoneNumber, lead, conversation) {
+        await this._sendCourseCTAMessages(phoneNumber);
         return {
             reply: '[Course CTA sent]',
             isInteractive: true,
