@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import MessageBubble from './MessageBubble';
 import Spinner from './Spinner';
 import CallPanel from './CallPanel';
+import ChatBackground3D from './ChatBackground3D';
 import { formatSize } from '../utils/helpers';
 import styles from './ChatArea.module.css';
 // Use global lamejs loaded from CDN to avoid ES Module strict-mode `MPEGMode is not defined` error
@@ -360,8 +361,13 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
                 </div>
             </div>
 
-            {/* Messages */}
+            {/* Messages area with 3D interactive background */}
             <div className={styles.messages}>
+                {/* 3D interactive background — draggable/touchable */}
+                <ChatBackground3D />
+
+                {/* Messages scroll layer — sits above the 3D canvas */}
+                <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '4px', minHeight: '100%' }}>
                 {loadingMessages && messages.length === 0 ? (
                     <Spinner text="Loading messages..." />
                 ) : messages.length === 0 ? (
@@ -375,6 +381,7 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
                     ))
                 )}
                 <div ref={messagesEndRef} />
+                </div>
             </div>
 
             {/* File preview */}

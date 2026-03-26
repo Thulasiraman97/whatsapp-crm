@@ -9,16 +9,11 @@
     overflow: hidden;
 }
 
-/* Subtle dot grid */
+/* Dot grid replaced by ChatBackground3D three.js canvas */
 .area::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(16, 185, 129, 0.06) 1px, transparent 1px);
-    background-size: 28px 28px;
-    pointer-events: none;
-    z-index: 0;
+    display: none;
 }
+
 
 /* Header — sticky so it never scrolls away */
 .header {
