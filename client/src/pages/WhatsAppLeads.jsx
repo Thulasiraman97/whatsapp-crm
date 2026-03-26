@@ -161,6 +161,18 @@ export default function WhatsAppLeads({ showToast, onBack }) {
 
             {/* Leads Table */}
             <div className={styles.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3b82f6' }} />
+                        <span style={{ fontWeight: '600', color: '#fff' }}>Leads Directory</span>
+                    </div>
+                    <button 
+                        onClick={downloadExcel} 
+                        style={{ padding: '8px 16px', borderRadius: '8px', background: 'rgba(16,185,129,0.1)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}
+                    >
+                        ⬇️ Download Excel
+                    </button>
+                </div>
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>Loading leads...</div>
                 ) : (

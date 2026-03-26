@@ -243,7 +243,7 @@ export default function App() {
       <ParticleBackground />
 
       {/* Navbar shown on dashboard and calls */}
-      {(page === 'dashboard' || page === 'calls' || page === 'templates') && (
+      {(page === 'dashboard' || page === 'calls' || page === 'templates' || page === 'whatsapp_leads') && (
         <NavBar activePage={page} onNavigate={setPage} onLogout={handleLogout} />
       )}
 
