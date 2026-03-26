@@ -10,6 +10,7 @@ import Lead from '../models/Lead.js';
 import Campaign from '../models/Campaign.js';
 import Conversation from '../models/Conversation.js';
 import AnalyticsEvent from '../models/AnalyticsEvent.js';
+import WhatsAppLead from '../models/WhatsAppLead.js';
 import crmEngine from '../services/crm.engine.js';
 import campaignEngine from '../services/campaign.engine.js';
 import schedulerEngine from '../services/scheduler.engine.js';
@@ -753,6 +754,57 @@ router.post('/inbox/send-media', upload.single('file'), async (req, res) => {
         logger.info('📎 Media sent from inbox', { phone_number, mediaType, filename: file.originalname });
         res.json({ success: true, mediaType, filename: file.originalname });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// ─── WHATSAPP LEADS API ────────────────────────────────────────────────
+router.get('/leads', async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 30;
+        const skip = (page - 1) * limit;
+
+        const total = await WhatsAppLead.countDocuments();
+        const leads = await WhatsAppLead.find()
+            .sort({ date: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        const yetToJoin = await WhatsAppLead.countDocuments({ status: 'Yet to Join' });
+        const joined = await WhatsAppLead.countDocuments({ status: 'Joined' });
+        const notInterested = await WhatsAppLead.countDocuments({ status: 'Not Interested' });
+        
+        res.json({
+            success: true,
+            data: leads,
+            pagination: {
+                total,
+                page,
+                pages: Math.ceil(total / limit)
+            },
+            dashboard: {
+                total,
+                yetToJoin,
+                joined,
+                notInterested
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.put('/leads/:id', async (req, res) => {
+    try {
+        const lead = await WhatsAppLead.findByIdAndUpdate(
+            req.params.id,
+            { $set: req.body },
+            { new: true, runValidators: true }
+        );
+        if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
+        res.json({ success: true, data: lead });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
 });
 
 export default router;

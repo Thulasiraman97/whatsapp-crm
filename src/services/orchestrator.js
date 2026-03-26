@@ -12,6 +12,7 @@ import crmEngine from './crm.engine.js';
 import whatsappService from './whatsapp.service.js';
 import schedulerEngine from './scheduler.engine.js';
 import AnalyticsEvent from '../models/AnalyticsEvent.js';
+import WhatsAppLead from '../models/WhatsAppLead.js';
 import config from '../config/index.js';
 import logger from '../utils/logger.js';
 import axios from 'axios';
@@ -420,6 +421,22 @@ class ConversationOrchestrator {
                 data: { courseId, courseName: course.name },
             });
         } catch (e) { /* skip */ }
+
+        // Create or detect Duplicate for WhatsApp Leads Dashboard
+        try {
+            const existingLead = await WhatsAppLead.findOne({ phone_number: phoneNumber });
+            await WhatsAppLead.create({
+                name: lead?.name || 'Learner',
+                phone_number: phoneNumber,
+                course: course.name,
+                status: 'Yet to Join',
+                number_status: existingLead ? 'Duplicate' : 'New',
+                date: new Date()
+            });
+            logger.info('👤 WhatsApp Lead successfully tracked', { phone: phoneNumber, course: course.name });
+        } catch (e) {
+            logger.error('❌ Failed to track WhatsApp Lead', { error: e.message });
+        }
     }
 
     async _handleCustomerSupport(phoneNumber) {
