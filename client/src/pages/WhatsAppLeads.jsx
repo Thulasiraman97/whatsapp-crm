@@ -127,7 +127,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                     <h2 className={styles.pageTitle} style={{ color: '#3b82f6' }}>
                         WhatsApp Leads
                     </h2>
-                    <p className={styles.pageDesc}>Real-time leads from Skillbridge Camp CTA interactions</p>
+                    <p className={styles.pageDesc} style={{ color: '#475569' }}>Real-time leads from Skillbridge Camp CTA interactions</p>
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>
                     <button className={styles.refreshBtn} onClick={downloadExcel} style={{ color: '#10b981', borderColor: 'rgba(16,185,129,0.3)', background: 'rgba(16,185,129,0.05)' }}>
@@ -143,7 +143,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
             <div className={styles.statsGrid}>
                 <div className={styles.card} style={{ padding: '16px 20px' }}>
                     <div style={{ fontSize: '12px', color: '#9ca3af', marginBottom: '4px' }}>Total Leads</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#fff' }}>{dashboard.total || 0}</div>
+                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b' }}>{dashboard.total || 0}</div>
                 </div>
                 <div className={styles.card} style={{ padding: '16px 20px', borderColor: 'rgba(245,158,11,0.3)' }}>
                     <div style={{ fontSize: '12px', color: '#9ca3af', marginBottom: '4px' }}>Yet to Join</div>
@@ -164,7 +164,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3b82f6' }} />
-                        <span style={{ fontWeight: '600', color: '#fff' }}>Leads Directory</span>
+                        <span style={{ fontWeight: '600', color: '#1e293b' }}>Leads Directory</span>
                     </div>
                     <button 
                         onClick={downloadExcel} 
