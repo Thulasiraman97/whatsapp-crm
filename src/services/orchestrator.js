@@ -423,19 +423,40 @@ class ConversationOrchestrator {
         } catch (e) { /* skip */ }
 
         // Create or detect Duplicate for WhatsApp Leads Dashboard
+        let isNewLead = true;
         try {
             const existingLead = await WhatsAppLead.findOne({ phone_number: phoneNumber });
+            isNewLead = !existingLead;
             await WhatsAppLead.create({
                 name: lead?.name || 'Learner',
                 phone_number: phoneNumber,
                 course: course.name,
                 status: 'Yet to Join',
-                number_status: existingLead ? 'Duplicate' : 'New',
+                number_status: isNewLead ? 'New' : 'Duplicate',
                 date: new Date()
             });
             logger.info('👤 WhatsApp Lead successfully tracked', { phone: phoneNumber, course: course.name });
         } catch (e) {
             logger.error('❌ Failed to track WhatsApp Lead', { error: e.message });
+        }
+
+        // Notify Zoho Cliq channel
+        try {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
+            const memberTag = isNewLead ? '🟢 New Member' : '🔁 Duplicate';
+
+            const cliqMessage = `🚨 *New Course Interest Alert!*\n\n📱 Phone Number: +${phoneNumber}\n📚 Course: ${course.name}\n📅 Date: ${dateStr}\n🕐 Time: ${timeStr} (IST)\n👤 Status: ${memberTag}\n\n⚡ User enquired this course. Kindly contact them within TAT time *30 minutes*.`;
+
+            await axios.post(
+                'https://whats-app-lead-917292448.zohomcp.com/mcp/a7a6ee57cdd40d76bcb18bc4ed527988/message',
+                { text: cliqMessage },
+                { headers: { 'Content-Type': 'application/json' }, timeout: 8000 }
+            );
+            logger.info('✅ Zoho Cliq notification sent', { phone: phoneNumber, course: course.name });
+        } catch (e) {
+            logger.error('❌ Zoho Cliq notification failed', { error: e.message });
         }
     }
 
