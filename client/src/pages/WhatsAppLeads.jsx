@@ -21,7 +21,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
 
     const fetchLeads = (pageNum = 1) => {
         setLoading(true);
-        fetch(`/api/leads?page=${pageNum}&limit=30`)
+        fetch(`/api/whatsapp-leads?page=${pageNum}&limit=30`)
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
@@ -53,7 +53,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
 
     const handleSaveEdit = async (id) => {
         try {
-            const res = await fetch(`/api/leads/${id}`, {
+            const res = await fetch(`/api/whatsapp-leads/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(editData)

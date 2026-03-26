@@ -346,7 +346,7 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
             });
         });
 
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument/spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="dispatch_report_${template_name}.xlsx"`);
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
 
@@ -429,7 +429,7 @@ router.get('/campaigns/:id/delivery-report', async (req, res) => {
             });
         }
 
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument/spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="delivery_report_${campaign.template_name}.xlsx"`);
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
 
@@ -757,7 +757,7 @@ router.post('/inbox/send-media', upload.single('file'), async (req, res) => {
 });
 
 // ─── WHATSAPP LEADS API ────────────────────────────────────────────────
-router.get('/leads', async (req, res) => {
+router.get('/whatsapp-leads', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 30;
@@ -793,7 +793,7 @@ router.get('/leads', async (req, res) => {
     }
 });
 
-router.put('/leads/:id', async (req, res) => {
+router.put('/whatsapp-leads/:id', async (req, res) => {
     try {
         const lead = await WhatsAppLead.findByIdAndUpdate(
             req.params.id,
