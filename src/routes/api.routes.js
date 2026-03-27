@@ -851,4 +851,29 @@ router.put('/whatsapp-leads/:id', async (req, res) => {
     }
 });
 
+// ─── Clean Brochure Serving Route (avoids URL encoding issues) ──────────────
+const BROCHURE_MAP = {
+    course_1: 'Applied AI for Academic - Professional Excellence_Brochure.pdf',
+    course_2: 'Full Stack Development with AI Vibe Coding_Brochure.pdf',
+    course_3: 'AI Agent Workflow Automation_Brochure.pdf',
+};
+
+router.get('/brochure/:courseId', (req, res) => {
+    const { courseId } = req.params;
+    const filename = BROCHURE_MAP[courseId];
+    if (!filename) return res.status(404).json({ error: 'Course not found' });
+
+    const assetsDir = path.join(__dirname, '../../client/src/assets');
+    const filePath = path.join(assetsDir, filename);
+
+    if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ error: 'Brochure file not found' });
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    res.sendFile(filePath);
+});
+
 export default router;
+

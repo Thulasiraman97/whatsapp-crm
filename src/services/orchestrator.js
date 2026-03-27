@@ -355,12 +355,12 @@ class ConversationOrchestrator {
 
         await new Promise(r => setTimeout(r, 500));
 
-        // 2. Send course-specific brochure PDF
+        // 2. Send course-specific brochure PDF via clean route (avoids URL encoding issues)
         try {
-            const brochureUrl = `${SERVER_BASE_URL}/api/assets/${encodeURIComponent(course.brochureFile)}`;
+            const brochureUrl = `${SERVER_BASE_URL}/api/brochure/${courseId}`;
             const fileName = course.brochureFile;
             await whatsappService.sendDocument(phoneNumber, brochureUrl, `📄 ${course.name} — Program Brochure`, fileName);
-            logger.info('✅ Course brochure sent', { to: phoneNumber, file: course.brochureFile });
+            logger.info('✅ Course brochure sent', { to: phoneNumber, courseId, file: course.brochureFile });
         } catch (e) {
             logger.error('❌ Brochure send failed', { error: e.message, meta: e.response?.data });
         }
