@@ -355,11 +355,10 @@ class ConversationOrchestrator {
 
         await new Promise(r => setTimeout(r, 500));
 
-        // 2. Send course-specific brochure PDF via clean route (avoids URL encoding issues)
+        // 2. Send course-specific brochure PDF directly from disk (upload to WhatsApp Media API)
         try {
-            const brochureUrl = `${SERVER_BASE_URL}/api/brochure/${courseId}`;
-            const fileName = course.brochureFile;
-            await whatsappService.sendDocument(phoneNumber, brochureUrl, `📄 ${course.name} — Program Brochure`, fileName);
+            const brochureLocalPath = path.join(__dirname, '../../client/src/assets', course.brochureFile);
+            await whatsappService.sendLocalDocument(phoneNumber, brochureLocalPath, course.brochureFile, `📄 ${course.name} — Program Brochure`);
             logger.info('✅ Course brochure sent', { to: phoneNumber, courseId, file: course.brochureFile });
         } catch (e) {
             logger.error('❌ Brochure send failed', { error: e.message, meta: e.response?.data });
