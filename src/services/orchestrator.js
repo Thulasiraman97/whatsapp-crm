@@ -42,6 +42,7 @@ const COURSES = {
         shortDesc: 'Build an AI-powered workspace, smart research tools, and a career-ready portfolio — for any student or learner.',
         value: '₹25,000+',
         offer: '₹3,999',
+        brochureFile: 'Applied AI for Academic - Professional Excellence_Brochure.pdf',
     },
     course_2: {
         id: 'course_2',
@@ -49,6 +50,7 @@ const COURSES = {
         shortDesc: 'Build real websites, web apps, and a live portfolio using AI-assisted coding tools. Get deployed projects to showcase.',
         value: '₹25,000+',
         offer: '₹3,999',
+        brochureFile: 'Full Stack Development with AI Vibe Coding_Brochure.pdf',
     },
     course_3: {
         id: 'course_3',
@@ -56,6 +58,7 @@ const COURSES = {
         shortDesc: 'Build working AI agents and automations using n8n and OpenClaw. Automate real business workflows.',
         value: '₹25,000+',
         offer: '₹3,999',
+        brochureFile: 'AI Agent Workflow Automation_Brochure.pdf',
     },
 };
 
@@ -344,54 +347,22 @@ class ConversationOrchestrator {
             await lead.save();
         } catch (e) { logger.warn('⚠️ Lead save failed', { error: e.message }); }
 
-        // 1. Thank you message
+        // 1. Coordinator message
         await whatsappService.sendText(
             phoneNumber,
-            `🎉 Thank you for choosing *${course.name}*!\n\nYou've taken the first step toward a transformational learning experience. This is a 4-week hands-on program worth *${course.value}*, available to you at the special summer camp price of just *${course.offer}*.\n\nHere's what makes this different — you'll build *real projects*, use *modern AI tools*, and walk away with a *portfolio-ready outcome*, not just a certificate.`
+            `Great choice! 🙌\nHere's the brochure & complete program details for your selected course 📄\nOur program coordinator will reach out to you shortly via call to guide you through:\n✔ Course structure\n✔ Outcomes & career benefits\n✔ Offers & enrollment process\nIf you have any immediate questions, feel free to reply here 😊`
         );
 
         await new Promise(r => setTimeout(r, 500));
 
-        // 2. Callback promise message
-        await whatsappService.sendText(
-            phoneNumber,
-            `📞 Our WeLe counselor will call you within *30 minutes* to help you with enrollment, answer your questions, and get you started!\n\nMeanwhile, here's the *program brochure*, *camp poster*, and *refund policy* for your reference 👇`
-        );
-
-        await new Promise(r => setTimeout(r, 500));
-
-        // 3. Send brochure PDF via public link
+        // 2. Send course-specific brochure PDF
         try {
-            await whatsappService.sendDocument(phoneNumber, ASSET_URL_BROCHURE, '📄 WeLe AI Skillbridge Camp 2026 — Program Brochure', 'WeLe_Skillbridge_Brochure.pdf');
-            logger.info('✅ Brochure sent', { to: phoneNumber });
+            const brochureUrl = `${SERVER_BASE_URL}/api/assets/${encodeURIComponent(course.brochureFile)}`;
+            const fileName = course.brochureFile;
+            await whatsappService.sendDocument(phoneNumber, brochureUrl, `📄 ${course.name} — Program Brochure`, fileName);
+            logger.info('✅ Course brochure sent', { to: phoneNumber, file: course.brochureFile });
         } catch (e) {
             logger.error('❌ Brochure send failed', { error: e.message, meta: e.response?.data });
-        }
-
-        await new Promise(r => setTimeout(r, 400));
-
-        // 4. Send refund PDF via public link
-        try {
-            await whatsappService.sendDocument(phoneNumber, ASSET_URL_REFUND, '📋 WeLe AI Skillbridge Camp 2026 — Refund Policy', 'WeLe_Refund_Policy.pdf');
-            logger.info('✅ Refund policy sent', { to: phoneNumber });
-        } catch (e) {
-            logger.error('❌ Refund policy send failed', { error: e.message, meta: e.response?.data });
-        }
-
-        await new Promise(r => setTimeout(r, 400));
-
-        // 5. Send poster image via public link
-        try {
-            await whatsappService.client.post('/messages', {
-                messaging_product: 'whatsapp',
-                recipient_type: 'individual',
-                to: phoneNumber,
-                type: 'image',
-                image: { link: ASSET_URL_POSTER, caption: '🏕️ WeLe AI Skillbridge Camp 2026' },
-            });
-            logger.info('✅ Poster sent', { to: phoneNumber });
-        } catch (e) {
-            logger.error('❌ Poster send failed', { error: e.message, meta: e.response?.data });
         }
 
         // 6. Admin alert
