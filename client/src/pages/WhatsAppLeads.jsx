@@ -213,7 +213,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                                                 <td>
                                                     {isEdit ? (
                                                         <select value={editData.course} onChange={e => setEditData({ ...editData, course: e.target.value })} style={inputStyle}>
-                                                            {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
+                                                            {COURSES.map(c => <option key={c} value={c} style={{ background: '#1e293b', color: '#f8fafc' }}>{c}</option>)}
                                                         </select>
                                                     ) : (
                                                         <span style={{ fontSize: '12px', background: 'rgba(59,130,246,0.1)', color: '#60a5fa', padding: '4px 8px', borderRadius: '4px' }}>
@@ -225,7 +225,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                                                 <td>
                                                     {isEdit ? (
                                                         <select value={editData.status} onChange={e => setEditData({ ...editData, status: e.target.value })} style={inputStyle}>
-                                                            {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                                                            {STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
                                                         </select>
                                                     ) : (
                                                         <span style={{ 
@@ -241,7 +241,7 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                                                 <td>
                                                     {isEdit ? (
                                                         <select value={editData.number_status} onChange={e => setEditData({ ...editData, number_status: e.target.value })} style={inputStyle}>
-                                                            {NUMBER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                                                            {NUMBER_STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
                                                         </select>
                                                     ) : (
                                                         <span style={{ fontSize: '12px', color: l.number_status === 'Duplicate' ? '#94a3b8' : '#e2e8f0' }}>
