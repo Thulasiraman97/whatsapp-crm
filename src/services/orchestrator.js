@@ -33,7 +33,6 @@ const SERVER_BASE_URL = process.env.SERVER_BASE_URL || 'http://localhost:3000';
 const ASSET_URL_BROCHURE = `${SERVER_BASE_URL}/api/assets/Broucher.pdf`;
 const ASSET_URL_REFUND = `${SERVER_BASE_URL}/api/assets/Refund.pdf`;
 const ASSET_URL_POSTER = `${SERVER_BASE_URL}/api/assets/poster.png`;
-const ASSET_URL_MASTERCLASS = `${SERVER_BASE_URL}/api/assets/masterclass.png`;
 
 // ─── Course Definitions ────────────────────────────────────────────────────
 const COURSES = {
@@ -207,19 +206,19 @@ class ConversationOrchestrator {
             // or when the LLM specifically asks for it via cta_type: 'show_all_tracks'.
             logger.info('🧠 Routing to LLM', { phone: phoneNumber, intent: intent.intent });
             const response = await this._handleWeleKnowledge(phoneNumber, lead, conversation);
-
+            
             if (response && !response.isInteractive) {
                 await whatsappService.sendText(phoneNumber, response.reply);
                 conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
                 conversation.sentiment = response.sentiment || 'neutral';
                 await conversation.save();
-
+                
                 // ONLY send CTA template if LLM explicitly sets show_all_tracks
                 if (response.cta_type === 'show_all_tracks') {
                     await new Promise(r => setTimeout(r, 600));
                     await this._sendCourseCTAMessages(phoneNumber);
                 }
-
+                
                 if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
             }
             return response;
@@ -256,12 +255,34 @@ class ConversationOrchestrator {
     // Much cleaner than 3 separate button messages — all 3 courses in one card
     async _sendCourseCTAMessages(phoneNumber) {
         const bodyText =
-            `We offer 3 specialized course tracks designed for real-world outcomes:\n\n` +
-            `Each program: Rs 25,000+ value | *Only Rs 3,999* | Ends April 10.\n\n` +
-            `Please select the course you are interested in below 👇`;
+            `🚀 WeLe AI SkillBridge Camp 2026
+
+Unlock the future with in-demand AI skills — designed to give you real-world results, not just theory.
+
+🔥 Choose your path. Build your edge.
+
+💡 3 Power-Packed Career Tracks
+
+Applied AI for Academic & Professional Excellence
+Leverage AI tools to boost productivity, enhance learning, and accelerate your career growth.
+Work smarter. Achieve faster. Stand out.
+
+Fullstack Development with AI (Vibe Coding)
+Build real-world web applications using AI-assisted coding.
+Launch your live portfolio in just 4 weeks — job-ready and industry-proof.
+
+AI Agents & Workflow Automation
+Master the skill companies are actively hiring for —
+automate business workflows using AI agents and become a problem-solver in any industry.
+
+💰 Program Value: ₹25,000+
+🔥 Limited Offer: Just ₹3,999
+⏳ Deadline: April 10, 2026
+
+Please select the course you are interested in below 👇`;
 
         const buttons = [
-            { id: 'course_1', title: 'Applied AI for Academic & Professional Excellence' },
+            { id: 'course_1', title: 'Applied AI for Academic and Professional Excellence' },
             { id: 'course_2', title: 'Fullstack Development with AI (Vibe Coding)' },
             { id: 'course_3', title: 'AI Agents and Workflow Automation' }
         ];
@@ -271,11 +292,10 @@ class ConversationOrchestrator {
                 phoneNumber,
                 bodyText,
                 buttons,
-                '', // No header text when using image header
-                'Limited seats. Enroll before April 10.',
-                ASSET_URL_MASTERCLASS
+                'Select Your Course Track',
+                'Limited seats. Enroll before April 10.'
             );
-            logger.info('📤 Course buttons with image header sent', { to: phoneNumber });
+            logger.info('📤 Course buttons sent', { to: phoneNumber });
         } catch (e) {
             logger.error('❌ Course buttons failed', { error: e.message });
 
