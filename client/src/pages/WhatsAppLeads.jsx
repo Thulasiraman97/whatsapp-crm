@@ -244,7 +244,12 @@ export default function WhatsAppLeads({ showToast, onBack }) {
                                                             {NUMBER_STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
                                                         </select>
                                                     ) : (
-                                                        <span style={{ fontSize: '12px', color: l.number_status === 'Duplicate' ? '#94a3b8' : '#e2e8f0' }}>
+                                                        <span style={{ 
+                                                            fontSize: '12px', fontWeight: '600',
+                                                            padding: '3px 8px', borderRadius: '4px',
+                                                            background: l.number_status === 'Duplicate' ? 'rgba(148,163,184,0.15)' : 'rgba(16,185,129,0.1)',
+                                                            color: l.number_status === 'Duplicate' ? '#334155' : '#065f46'
+                                                        }}>
                                                             {l.number_status}
                                                         </span>
                                                     )}
