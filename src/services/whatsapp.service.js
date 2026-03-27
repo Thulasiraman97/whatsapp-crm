@@ -71,22 +71,16 @@ class WhatsAppService {
         }
     }
 
-    async sendButtons(to, bodyText, buttons, headerText = '', footerText = '', headerImageLink = '') {
+    // ─── Send interactive button message ───────────────
+    async sendButtons(to, bodyText, buttons, headerText = '', footerText = '') {
         try {
-            let headerObj = null;
-            if (headerImageLink) {
-                headerObj = { type: 'image', image: { link: headerImageLink } };
-            } else if (headerText) {
-                headerObj = { type: 'text', text: headerText };
-            }
-
             const payload = {
                 messaging_product: 'whatsapp',
                 to,
                 type: 'interactive',
                 interactive: {
                     type: 'button',
-                    ...(headerObj && { header: headerObj }),
+                    ...(headerText && { header: { type: 'text', text: headerText } }),
                     body: { text: bodyText },
                     ...(footerText && { footer: { text: footerText } }),
                     action: {

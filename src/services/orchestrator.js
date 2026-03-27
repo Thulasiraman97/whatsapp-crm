@@ -255,71 +255,73 @@ class ConversationOrchestrator {
     // Much cleaner than 3 separate button messages — all 3 courses in one card
     async _sendCourseCTAMessages(phoneNumber) {
         const bodyText =
-            `🚀 WeLe AI SkillBridge Camp 2026
+            `🏕️ WeLe AI Skillbridge Camp 2026\n\n` +
+            `Premium 4-week career transformation programs — each worth Rs 25,000+, yours this summer for just Rs 3,999 per program.\n\n` +
+            `📚 Applied AI for Academic & Professional Excellence\n` +
+            `Build your AI workspace, research tools & career portfolio.\n\n` +
+            `🚀 Full Stack Development with AI (Vibe Coding)\n` +
+            `Build & deploy a live portfolio website, web apps & projects.\n\n` +
+            `🤖 AI Agent Workflow Automation\n` +
+            `Build real AI agents & automation workflows using n8n.\n\n` +
+            `⏰ Offer ends April 10, 2026 — tap below to choose your program! 👇`;
 
-Unlock the future with in-demand AI skills — designed to give you real-world results, not just theory.
-
-🔥 Choose your path. Build your edge.
-
-💡 3 Power-Packed Career Tracks
-
-Applied AI for Academic & Professional Excellence
-Leverage AI tools to boost productivity, enhance learning, and accelerate your career growth.
-Work smarter. Achieve faster. Stand out.
-
-Fullstack Development with AI (Vibe Coding)
-Build real-world web applications using AI-assisted coding.
-Launch your live portfolio in just 4 weeks — job-ready and industry-proof.
-
-AI Agents & Workflow Automation
-Master the skill companies are actively hiring for —
-automate business workflows using AI agents and become a problem-solver in any industry.
-
-💰 Program Value: ₹25,000+
-🔥 Limited Offer: Just ₹3,999
-⏳ Deadline: April 10, 2026
-
-Please select the course you are interested in below 👇`;
-
-        const buttons = [
-            { id: 'course_1', title: 'Applied AI for Academic and Professional Excellence' },
-            { id: 'course_2', title: 'Fullstack Development with AI (Vibe Coding)' },
-            { id: 'course_3', title: 'AI Agents and Workflow Automation' }
+        const sections = [
+            {
+                title: '🎓 Select a Program',
+                rows: [
+                    {
+                        id: 'course_1',
+                        title: '📚 Applied AI',
+                        description: 'AI workspace, research tools & career portfolio — ₹3,999',
+                    },
+                    {
+                        id: 'course_2',
+                        title: '🚀 Full Stack Dev (Vibe Coding)',
+                        description: 'Portfolio website, web apps & live deployment — ₹3,999',
+                    },
+                    {
+                        id: 'course_3',
+                        title: '🤖 AI Agent Automation',
+                        description: 'Build AI agents & automation workflows — ₹3,999',
+                    },
+                ],
+            },
         ];
 
         try {
-            await whatsappService.sendButtons(
+            await whatsappService.sendList(
                 phoneNumber,
                 bodyText,
-                buttons,
-                'Select Your Course Track',
-                'Limited seats. Enroll before April 10.'
+                "🎯 View Programs",
+                sections,
+                '🔥 Summer 2026 Exclusive',
+                '🚀 Transform your career today!'
             );
-            logger.info('📤 Course buttons sent', { to: phoneNumber });
+            logger.info('📤 Course list picker sent', { to: phoneNumber });
         } catch (e) {
-            logger.error('❌ Course buttons failed', { error: e.message });
+            logger.error('❌ Course list message failed, falling back to buttons', { error: e.message });
 
-            // ── Fallback ──
+            // ── Fallback: if list fails (older WhatsApp), send 3 compact button messages ──
             try {
                 await whatsappService.sendButtons(
                     phoneNumber,
-                    `Applied AI for Academic and Professional Excellence\nRs 25,000+ value — Only Rs 3,999\nBuild your AI workspace, research tools and career portfolio in 4 weeks.`,
-                    [{ id: 'course_1', title: 'Applied AI' }],
-                    'WeLe AI Skillbridge Camp 2026'
+                    `📚 *Applied AI for Academic & Professional Excellence*\n💰 ₹25,000+ → *₹3,999*\n✅ Build your AI workspace, research tools & career portfolio.`,
+                    [{ id: 'course_1', title: "I'm Interested" }],
+                    '🔥 Future-Proof Your Tech Career!'
                 );
                 await new Promise(r => setTimeout(r, 500));
                 await whatsappService.sendButtons(
                     phoneNumber,
-                    `Fullstack Development with AI (Vibe Coding)\nRs 25,000+ value — Only Rs 3,999\nBuild and deploy live websites and web apps using AI-assisted coding in 4 weeks.`,
-                    [{ id: 'course_2', title: 'Fullstack Dev' }],
-                    'WeLe AI Skillbridge Camp 2026'
+                    `🚀 *Full Stack Development with AI (Vibe Coding)*\n💰 ₹25,000+ → *₹3,999*\n✅ Build & deploy a portfolio website, web apps & real projects.`,
+                    [{ id: 'course_2', title: "I'm Interested" }],
+                    '🚀 Unlock High-Paying AI Skills'
                 );
                 await new Promise(r => setTimeout(r, 500));
                 await whatsappService.sendButtons(
                     phoneNumber,
-                    `AI Agents and Workflow Automation\nRs 25,000+ value — Only Rs 3,999\nBuild real AI agents and automate business workflows using n8n in 4 weeks.`,
-                    [{ id: 'course_3', title: 'AI Automation' }],
-                    'WeLe AI Skillbridge Camp 2026'
+                    `🤖 *AI Agent Workflow Automation*\n💰 ₹25,000+ → *₹3,999*\n✅ Build AI agents & automation workflows using n8n and OpenClaw.`,
+                    [{ id: 'course_3', title: "I'm Interested" }],
+                    '💡 Join the AI Revolution Today'
                 );
             } catch (fallbackErr) {
                 logger.error('❌ Fallback buttons also failed', { error: fallbackErr.message });
@@ -475,11 +477,7 @@ Please select the course you are interested in below 👇`;
         try {
             await whatsappService.sendText(
                 phoneNumber,
-                `Thank you for your interest in upskilling with our AI Skill Bridge Camp!
-
-We offer 3 specialized course tracks designed for real-world outcomes. Each is a 4-week intensive program worth Rs 25,000+, available this summer for just Rs 3,999.
-
-Select the course you are interested in from the menu below to know more and get started.`
+                `👋 Thanks for reaching out to WeLe IntelliTech!\n\nI'm WeLe AI Assisted — your smart learning guide.\n\nWe're excited to introduce our flagship offer this summer! WeLe AI Skillbridge Camp 2026 features 3 premium 4-week career transformation programs, each worth Rs 25,000+, available for just Rs 3,999 per program.\n\nOffer ends April 10, 2026. Here are the 3 programs — please select the one you'd like to join from the menu below! 👇`
             );
         } catch (e) {
             logger.error('❌ First welcome msg failed', { error: e.message });
