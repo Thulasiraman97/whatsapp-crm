@@ -33,6 +33,7 @@ const SERVER_BASE_URL = process.env.SERVER_BASE_URL || 'http://localhost:3000';
 const ASSET_URL_BROCHURE = `${SERVER_BASE_URL}/api/assets/Broucher.pdf`;
 const ASSET_URL_REFUND = `${SERVER_BASE_URL}/api/assets/Refund.pdf`;
 const ASSET_URL_POSTER = `${SERVER_BASE_URL}/api/assets/poster.png`;
+const ASSET_URL_MASTERCLASS = `${SERVER_BASE_URL}/api/assets/masterclass.png`;
 
 // ─── Course Definitions ────────────────────────────────────────────────────
 const COURSES = {
@@ -206,19 +207,19 @@ class ConversationOrchestrator {
             // or when the LLM specifically asks for it via cta_type: 'show_all_tracks'.
             logger.info('🧠 Routing to LLM', { phone: phoneNumber, intent: intent.intent });
             const response = await this._handleWeleKnowledge(phoneNumber, lead, conversation);
-            
+
             if (response && !response.isInteractive) {
                 await whatsappService.sendText(phoneNumber, response.reply);
                 conversation.messages.push({ role: 'assistant', content: response.reply, timestamp: new Date() });
                 conversation.sentiment = response.sentiment || 'neutral';
                 await conversation.save();
-                
+
                 // ONLY send CTA template if LLM explicitly sets show_all_tracks
                 if (response.cta_type === 'show_all_tracks') {
                     await new Promise(r => setTimeout(r, 600));
                     await this._sendCourseCTAMessages(phoneNumber);
                 }
-                
+
                 if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
             }
             return response;
@@ -255,73 +256,49 @@ class ConversationOrchestrator {
     // Much cleaner than 3 separate button messages — all 3 courses in one card
     async _sendCourseCTAMessages(phoneNumber) {
         const bodyText =
-            `WeLe AI Skillbridge Camp 2026\n\n` +
             `We offer 3 specialized course tracks designed for real-world outcomes:\n\n` +
-            `1. Applied AI for Academic and Professional Excellence\n` +
-            `Turn AI tools into your personal advantage — build smarter, work faster, grow further.\n\n` +
-            `2. Fullstack Development with AI (Vibe Coding)\n` +
-            `Build real, live web apps with AI-assisted coding — your portfolio, deployed in 4 weeks.\n\n` +
-            `3. AI Agents and Workflow Automation\n` +
-            `Automate real business tasks using AI agents — the skill every company is hiring for right now.\n\n` +
-            `Each program: Rs 25,000+ value | Only Rs 3,999 | Offer ends April 10, 2026\n\n` +
-            `Please select the course you are interested in below:`;
+            `Each program: Rs 25,000+ value | *Only Rs 3,999* | Ends April 10.\n\n` +
+            `Please select the course you are interested in below 👇`;
 
-        const sections = [
-            {
-                title: 'Select Your Course Track',
-                rows: [
-                    {
-                        id: 'course_1',
-                        title: 'Applied AI',
-                        description: 'Applied AI for Academic & Professional Excellence — Rs 3,999',
-                    },
-                    {
-                        id: 'course_2',
-                        title: 'Fullstack Dev with AI',
-                        description: 'Fullstack Development with AI (Vibe Coding) — Rs 3,999',
-                    },
-                    {
-                        id: 'course_3',
-                        title: 'AI Agent Automation',
-                        description: 'AI Agents and Workflow Automation — Rs 3,999',
-                    },
-                ],
-            },
+        const buttons = [
+            { id: 'course_1', title: 'Applied AI for Academic & Professional Excellence' },
+            { id: 'course_2', title: 'Fullstack Development with AI (Vibe Coding)' },
+            { id: 'course_3', title: 'AI Agents and Workflow Automation' }
         ];
 
         try {
-            await whatsappService.sendList(
+            await whatsappService.sendButtons(
                 phoneNumber,
                 bodyText,
-                "View All 3 Courses",
-                sections,
-                'WeLe AI Skillbridge Camp 2026',
-                'Limited seats. Enroll before April 10, 2026.'
+                buttons,
+                '', // No header text when using image header
+                'Limited seats. Enroll before April 10.',
+                ASSET_URL_MASTERCLASS
             );
-            logger.info('📤 Course list picker sent', { to: phoneNumber });
+            logger.info('📤 Course buttons with image header sent', { to: phoneNumber });
         } catch (e) {
-            logger.error('❌ Course list message failed, falling back to buttons', { error: e.message });
+            logger.error('❌ Course buttons failed', { error: e.message });
 
-            // ── Fallback: if list fails (older WhatsApp), send 3 compact button messages ──
+            // ── Fallback ──
             try {
                 await whatsappService.sendButtons(
                     phoneNumber,
                     `Applied AI for Academic and Professional Excellence\nRs 25,000+ value — Only Rs 3,999\nBuild your AI workspace, research tools and career portfolio in 4 weeks.`,
-                    [{ id: 'course_1', title: 'Applied AI — Join Now' }],
+                    [{ id: 'course_1', title: 'Applied AI' }],
                     'WeLe AI Skillbridge Camp 2026'
                 );
                 await new Promise(r => setTimeout(r, 500));
                 await whatsappService.sendButtons(
                     phoneNumber,
                     `Fullstack Development with AI (Vibe Coding)\nRs 25,000+ value — Only Rs 3,999\nBuild and deploy live websites and web apps using AI-assisted coding in 4 weeks.`,
-                    [{ id: 'course_2', title: 'Fullstack Dev — Join Now' }],
+                    [{ id: 'course_2', title: 'Fullstack Dev' }],
                     'WeLe AI Skillbridge Camp 2026'
                 );
                 await new Promise(r => setTimeout(r, 500));
                 await whatsappService.sendButtons(
                     phoneNumber,
                     `AI Agents and Workflow Automation\nRs 25,000+ value — Only Rs 3,999\nBuild real AI agents and automate business workflows using n8n in 4 weeks.`,
-                    [{ id: 'course_3', title: 'AI Automation — Join Now' }],
+                    [{ id: 'course_3', title: 'AI Automation' }],
                     'WeLe AI Skillbridge Camp 2026'
                 );
             } catch (fallbackErr) {
