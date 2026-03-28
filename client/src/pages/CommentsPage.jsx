@@ -84,65 +84,74 @@ export default function CommentsPage() {
 
     return (
         <div style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 40px' }}>
-            {/* Header Row */}
-            <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                <div>
-                    <h2 style={{ fontSize: '26px', fontWeight: '800', margin: 0, color: '#1e293b', letterSpacing: '-0.5px' }}>
-                        Instagram / Facebook Comments
-                    </h2>
-                    <p style={{ fontSize: '14px', margin: '4px 0 0', color: '#475569' }}>
-                        Comments from your Facebook/Instagram posts
-                    </p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <select
-                        value={selectedPost}
-                        onChange={handlePostChange}
-                        style={{
-                            padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1',
-                            fontSize: '14px', color: '#334155', background: '#ffffff',
-                            cursor: 'pointer', minWidth: '200px', maxWidth: '320px'
-                        }}
-                    >
-                        <option value="all">All Posts</option>
-                        {posts.map(p => (
-                            <option key={p.id} value={p.id}>
-                                {p.message ? (p.message.substring(0, 45) + (p.message.length > 45 ? '...' : '')) : p.id}
-                            </option>
-                        ))}
-                    </select>
 
-                    <button
-                        onClick={handleSync}
-                        disabled={syncing}
-                        className={styles.refreshBtn}
-                    >
-                        <span className={styles.refreshIcon}>↻</span>
-                        {syncing ? ' Syncing...' : ' Sync'}
-                    </button>
-
-                    <button
-                        onClick={handleDownload}
-                        style={{
-                            padding: '8px 16px', borderRadius: '8px',
-                            background: 'rgba(16,185,129,0.1)', color: '#10b981',
-                            border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer',
-                            fontWeight: '600', fontSize: '13px'
-                        }}
-                    >
-                        ⬇️ Download Excel
-                    </button>
-                </div>
-            </div>
-
-            {error && (
-                <div style={{ background: '#fee2e2', color: '#ef4444', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px', fontSize: '14px', border: '1px solid #fca5a5' }}>
-                    {error}
-                </div>
-            )}
-
-            {/* Table Card */}
+            {/* Single card containing header + table */}
             <div className={styles.card}>
+
+                {/* Header inside the card */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                    <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#e1306c' }} />
+                            <span style={{ fontWeight: '700', fontSize: '16px' }}>IG / FB Comments</span>
+                        </div>
+                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>Comments from your Facebook/Instagram posts</span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <select
+                            value={selectedPost}
+                            onChange={handlePostChange}
+                            style={{
+                                padding: '7px 10px', borderRadius: '8px',
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                fontSize: '13px', color: '#e2e8f0',
+                                background: 'rgba(255,255,255,0.08)',
+                                cursor: 'pointer', minWidth: '180px', maxWidth: '300px',
+                                outline: 'none'
+                            }}
+                        >
+                            <option value="all" style={{ background: '#1e293b' }}>All Posts</option>
+                            {posts.map(p => (
+                                <option key={p.id} value={p.id} style={{ background: '#1e293b' }}>
+                                    {p.message ? (p.message.substring(0, 45) + (p.message.length > 45 ? '...' : '')) : p.id}
+                                </option>
+                            ))}
+                        </select>
+
+                        <button
+                            onClick={handleSync}
+                            disabled={syncing}
+                            className={styles.refreshBtn}
+                        >
+                            <span className={styles.refreshIcon}>↻</span>
+                            {syncing ? ' Syncing...' : ' Sync'}
+                        </button>
+
+                        <button
+                            onClick={handleDownload}
+                            style={{
+                                padding: '8px 14px', borderRadius: '8px',
+                                background: 'rgba(16,185,129,0.15)', color: '#10b981',
+                                border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer',
+                                fontWeight: '600', fontSize: '13px', whiteSpace: 'nowrap'
+                            }}
+                        >
+                            ⬇️ Download Excel
+                        </button>
+                    </div>
+                </div>
+
+                {/* Divider */}
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+
+                {error && (
+                    <div style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px', border: '1px solid rgba(239,68,68,0.3)' }}>
+                        {error}
+                    </div>
+                )}
+
+                {/* Table content */}
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>
                         Loading comments...

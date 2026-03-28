@@ -103,62 +103,67 @@ export default function WhatsAppLeads({ showToast, onBack }) {
 
     return (
         <div style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 40px' }}>
-            <div className={styles.inboxNav} style={{ background: 'transparent', border: 'none', padding: 0, marginBottom: '24px' }}>
-                {onBack && (
+
+            {onBack && (
+                <div style={{ marginBottom: '16px' }}>
                     <button className={styles.backBtn} onClick={onBack}>
                         ← Back to Inbox
                     </button>
-                )}
-            </div>
+                </div>
+            )}
 
-            <div style={{ marginBottom: '28px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                    <h2 style={{ fontSize: '26px', fontWeight: '800', margin: '0', padding: '0', color: '#1e293b', letterSpacing: '-0.5px' }}>
-                        WhatsApp Leads
-                    </h2>
-                    <p style={{ fontSize: '14px', margin: '4px 0 0 0', color: '#475569' }}>Real-time leads from Skillbridge Camp CTA interactions</p>
-                </div>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    <button className={styles.refreshBtn} onClick={() => fetchLeads(page)}>
-                        <span className={styles.refreshIcon}>↻</span> Refresh
-                    </button>
-                </div>
-            </div>
-
-            {/* Dashboard Stats */}
-            <div className={styles.statsGrid}>
-                <div className={styles.card} style={{ padding: '16px 20px' }}>
-                    <div style={{ fontSize: '12px', color: '#9ca3af', marginBottom: '4px' }}>Total Leads</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b' }}>{dashboard.total || 0}</div>
-                </div>
-                <div className={styles.card} style={{ padding: '16px 20px', borderColor: 'rgba(245,158,11,0.3)' }}>
-                    <div style={{ fontSize: '12px', color: '#9ca3af', marginBottom: '4px' }}>Yet to Join</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#f59e0b' }}>{dashboard.yetToJoin || 0}</div>
-                </div>
-                <div className={styles.card} style={{ padding: '16px 20px', borderColor: 'rgba(16,185,129,0.3)' }}>
-                    <div style={{ fontSize: '12px', color: '#9ca3af', marginBottom: '4px' }}>Joined</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#10b981' }}>{dashboard.joined || 0}</div>
-                </div>
-                <div className={styles.card} style={{ padding: '16px 20px', borderColor: 'rgba(239,68,68,0.3)' }}>
-                    <div style={{ fontSize: '12px', color: '#9ca3af', marginBottom: '4px' }}>Not Interested</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#ef4444' }}>{dashboard.notInterested || 0}</div>
-                </div>
-            </div>
-
-            {/* Leads Table */}
+            {/* Single card — header + stats + table */}
             <div className={styles.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3b82f6' }} />
-                        <span style={{ fontWeight: '600', color: '#1e293b' }}>Leads Directory</span>
+
+                {/* Page Title Row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                    <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#25d366' }} />
+                            <span style={{ fontWeight: '700', fontSize: '16px' }}>WhatsApp Leads</span>
+                        </div>
+                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>Real-time leads from Skillbridge Camp CTA interactions</span>
                     </div>
-                    <button 
-                        onClick={downloadExcel} 
-                        style={{ padding: '8px 16px', borderRadius: '8px', background: 'rgba(16,185,129,0.1)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}
-                    >
-                        ⬇️ Download Excel
-                    </button>
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                        <button className={styles.refreshBtn} onClick={() => fetchLeads(page)}>
+                            <span className={styles.refreshIcon}>↻</span> Refresh
+                        </button>
+                        <button
+                            onClick={downloadExcel}
+                            style={{ padding: '8px 14px', borderRadius: '8px', background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer', fontWeight: '600', fontSize: '13px', whiteSpace: 'nowrap' }}
+                        >
+                            ⬇️ Download Excel
+                        </button>
+                    </div>
                 </div>
+
+                {/* Divider */}
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+
+                {/* Stats Row */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
+                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.2)' }}>
+                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Leads</div>
+                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#38bdf8' }}>{dashboard.total || 0}</div>
+                    </div>
+                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
+                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Yet to Join</div>
+                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#f59e0b' }}>{dashboard.yetToJoin || 0}</div>
+                    </div>
+                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}>
+                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Joined</div>
+                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#10b981' }}>{dashboard.joined || 0}</div>
+                    </div>
+                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Not Interested</div>
+                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#ef4444' }}>{dashboard.notInterested || 0}</div>
+                    </div>
+                </div>
+
+                {/* Divider */}
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+
+                {/* Table */}
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>Loading leads...</div>
                 ) : (
