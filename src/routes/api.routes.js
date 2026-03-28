@@ -851,23 +851,41 @@ router.put('/whatsapp-leads/:id', async (req, res) => {
     }
 });
 
-// ─── Clean Brochure Serving Route (avoids URL encoding issues) ──────────────
+// ─── Clean Brochure Serving Route ────────────────────────────────────────────
 const BROCHURE_MAP = {
-    course_1: 'Applied AI for Academic - Professional Excellence_Brochure.pdf',
-    course_2: 'Full Stack Development with AI Vibe Coding_Brochure.pdf',
-    course_3: 'AI Agent Workflow Automation_Brochure.pdf',
+    course_1: 'applied_ai_brochure.pdf',
+    course_2: 'fullstack_brochure.pdf',
+    course_3: 'ai_agent_brochure.pdf',
 };
+
+// Debug: check if brochure files exist on this server
+router.get('/debug-brochure', (req, res) => {
+    const cwd = process.cwd();
+    const results = {};
+    for (const [courseId, filename] of Object.entries(BROCHURE_MAP)) {
+        const p1 = path.join(__dirname, '../../client/src/assets', filename);
+        const p2 = path.join(cwd, 'client/src/assets', filename);
+        results[courseId] = {
+            filename,
+            path_dirname: p1,
+            exists_dirname: fs.existsSync(p1),
+            path_cwd: p2,
+            exists_cwd: fs.existsSync(p2),
+        };
+    }
+    res.json({ __dirname, cwd, files: results });
+});
 
 router.get('/brochure/:courseId', (req, res) => {
     const { courseId } = req.params;
     const filename = BROCHURE_MAP[courseId];
     if (!filename) return res.status(404).json({ error: 'Course not found' });
 
-    const assetsDir = path.join(__dirname, '../../client/src/assets');
+    const assetsDir = path.join(process.cwd(), 'client/src/assets');
     const filePath = path.join(assetsDir, filename);
 
     if (!fs.existsSync(filePath)) {
-        return res.status(404).json({ error: 'Brochure file not found' });
+        return res.status(404).json({ error: `Brochure file not found at: ${filePath}` });
     }
 
     res.setHeader('Content-Type', 'application/pdf');
