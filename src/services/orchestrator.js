@@ -178,21 +178,7 @@ class ConversationOrchestrator {
                 return response;
             }
 
-            // 2. Track-specific interest via text
-            if (intent.intent === 'interested_track1') {
-                await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_1');
-                return;
-            }
-            if (intent.intent === 'interested_track2') {
-                await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_2');
-                return;
-            }
-            if (intent.intent === 'interested_track3') {
-                await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_3');
-                return;
-            }
-
-            // 3. FIRST-EVER message — send Skillbridge welcome + all 3 course CTAs + brochure
+            // 2. FIRST-EVER message — send Skillbridge welcome + all 3 course CTAs + brochure
             const totalMessages = conversation.messages.length;
             const isFirstMessageEver = totalMessages <= 1; // Only the incoming message saved so far
             if (isFirstMessageEver) {
@@ -204,9 +190,9 @@ class ConversationOrchestrator {
                 return;
             }
 
-            // 4. EVERY OTHER MESSAGE → Go to LLM (Sales AI)
-            // We removed the keyword-forced CTA routing so the bot only sends the template once,
-            // or when the LLM specifically asks for it via cta_type: 'show_all_tracks'.
+            // 3. EVERY OTHER MESSAGE → Go to LLM (Sales AI)
+            // We removed the keyword-forced CTA routing so the bot only sends the template
+            // when the LLM specifically asks for it via cta_type.
             logger.info('🧠 Routing to LLM', { phone: phoneNumber, intent: intent.intent });
             const response = await this._handleWeleKnowledge(phoneNumber, lead, conversation);
             
@@ -216,10 +202,19 @@ class ConversationOrchestrator {
                 conversation.sentiment = response.sentiment || 'neutral';
                 await conversation.save();
                 
-                // ONLY send CTA template if LLM explicitly sets show_all_tracks
+                // Process LLM's requested CTA
                 if (response.cta_type === 'show_all_tracks') {
                     await new Promise(r => setTimeout(r, 600));
                     await this._sendCourseCTAMessages(phoneNumber);
+                } else if (response.cta_type === 'interested_track1') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_1');
+                } else if (response.cta_type === 'interested_track2') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_2');
+                } else if (response.cta_type === 'interested_track3') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_3');
                 }
                 
                 if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
