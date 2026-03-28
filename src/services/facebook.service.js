@@ -102,15 +102,24 @@ class FacebookService {
                 const commentsUrl = `${this.baseUrl}/${post.id}/comments`;
                 let hasNextPage = true;
                 let currentUrl = commentsUrl;
-                // IG uses 'text' and 'timestamp', FB uses 'message' and 'created_time'
+                
+                // IG API strictly rejects 'from' and uses 'username'/'text'. FB uses 'from'/'message'.
+                const fields = post.platform === 'instagram' 
+                    ? 'id,username,text,timestamp' 
+                    : 'id,from{id,name},message,created_time';
+
                 let params = {
-                    fields: 'id,from{id,name,username},message,text,created_time,timestamp',
+                    fields: fields,
                     access_token: this.accessToken,
                     limit: 100
                 };
 
                 while (hasNextPage) {
-                    const res = await axios.get(currentUrl, { params }).catch(() => null);
+                    const res = await axios.get(currentUrl, { params }).catch((e) => {
+                        logger.warn(`Failed to fetch comments for ${post.platform} post ${post.id}`);
+                        return null;
+                    });
+                    
                     if (!res || !res.data) break;
 
                     const comments = res.data.data;
@@ -121,8 +130,8 @@ class FacebookService {
                             // Normalize data between IG and FB
                             const commentText = comment.text || comment.message || '';
                             const commentTime = comment.timestamp || comment.created_time;
-                            const userName = comment.from?.username || comment.from?.name || comment.username || 'IG User';
-                            const userId = comment.from?.id || 'hidden';
+                            const userName = comment.from?.name || comment.username || 'Unknown User';
+                            const userId = comment.from?.id || comment.username || 'hidden';
 
                             const updated = await CommentLead.findOneAndUpdate(
                                 { comment_id: comment.id },
