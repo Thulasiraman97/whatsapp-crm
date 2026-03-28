@@ -202,21 +202,19 @@ class ConversationOrchestrator {
                 conversation.sentiment = response.sentiment || 'neutral';
                 await conversation.save();
                 
-                // Process LLM's requested CTA ONLY if the user hasn't already shown interest
-                if (!lead.interested_course) {
-                    if (response.cta_type === 'show_all_tracks') {
-                        await new Promise(r => setTimeout(r, 600));
-                        await this._sendCourseCTAMessages(phoneNumber);
-                    } else if (response.cta_type === 'interested_track1') {
-                        await new Promise(r => setTimeout(r, 600));
-                        await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_1');
-                    } else if (response.cta_type === 'interested_track2') {
-                        await new Promise(r => setTimeout(r, 600));
-                        await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_2');
-                    } else if (response.cta_type === 'interested_track3') {
-                        await new Promise(r => setTimeout(r, 600));
-                        await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_3');
-                    }
+                // Process LLM's requested CTA
+                if (response.cta_type === 'show_all_tracks') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._sendCourseCTAMessages(phoneNumber, lead);
+                } else if (response.cta_type === 'interested_track1') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_1');
+                } else if (response.cta_type === 'interested_track2') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_2');
+                } else if (response.cta_type === 'interested_track3') {
+                    await new Promise(r => setTimeout(r, 600));
+                    await this._handleCourseCTA(phoneNumber, lead, conversation, 'course_3');
                 }
                 
                 if (response.detected_info) await crmEngine.updateLeadFromAI(phoneNumber, response.detected_info, response);
@@ -253,7 +251,15 @@ class ConversationOrchestrator {
 
     // ─── Send course picker as a single WhatsApp List Message ──────────────
     // Much cleaner than 3 separate button messages — all 3 courses in one card
-    async _sendCourseCTAMessages(phoneNumber) {
+    async _sendCourseCTAMessages(phoneNumber, lead = null) {
+        if (lead && lead.interested_course) {
+            await whatsappService.sendText(
+                phoneNumber,
+                `✅ You already showed interest in *${lead.interested_course}*.\nIf you want to change your course, please select from the options below:`
+            );
+            await new Promise(r => setTimeout(r, 600));
+        }
+
         const bodyText =
             `🏕️ WeLe AI Skillbridge Camp 2026\n\n` +
             `Premium 4-week career transformation programs — each worth Rs 25,000+, yours this summer for just Rs 3,999 per program.\n\n` +
@@ -490,7 +496,7 @@ class ConversationOrchestrator {
 
     // ─── Sales AI handler (legacy default — sends course CTAs) ───────────────
     async _handleSalesAI(phoneNumber, lead, conversation) {
-        await this._sendCourseCTAMessages(phoneNumber);
+        await this._sendCourseCTAMessages(phoneNumber, lead);
         return {
             reply: '[Course CTA sent]',
             isInteractive: true,
