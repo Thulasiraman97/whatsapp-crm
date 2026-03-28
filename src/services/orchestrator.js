@@ -183,8 +183,7 @@ class ConversationOrchestrator {
             const isFirstMessageEver = totalMessages <= 1; // Only the incoming message saved so far
             if (isFirstMessageEver) {
                 logger.info('🌟 First message from user — sending Skillbridge welcome', { phone: phoneNumber });
-                await this._sendFirstWelcome(phoneNumber);
-                conversation.messages.push({ role: 'assistant', content: '[First welcome + Skillbridge CTA sent]', timestamp: new Date() });
+                await this._sendFirstWelcome(phoneNumber, lead, conversation);
                 conversation.routed_to = 'first_welcome';
                 await conversation.save();
                 return;
@@ -251,12 +250,14 @@ class ConversationOrchestrator {
 
     // ─── Send course picker as a single WhatsApp List Message ──────────────
     // Much cleaner than 3 separate button messages — all 3 courses in one card
-    async _sendCourseCTAMessages(phoneNumber, lead = null) {
+    async _sendCourseCTAMessages(phoneNumber, lead = null, conversation = null) {
         if (lead && lead.interested_course) {
-            await whatsappService.sendText(
-                phoneNumber,
-                `✅ You already showed interest in *${lead.interested_course}*.\nIf you want to change your course, please select from the options below:`
-            );
+            const prefix = `✅ You already showed interest in *${lead.interested_course}*.\nIf you want to change your course, please select from the options below:`;
+            await whatsappService.sendText(phoneNumber, prefix);
+            if (conversation) {
+                conversation.messages.push({ role: 'assistant', content: prefix, timestamp: new Date() });
+                await conversation.save();
+            }
             await new Promise(r => setTimeout(r, 600));
         }
 
@@ -303,12 +304,20 @@ class ConversationOrchestrator {
                 '🔥 Summer 2026 Exclusive',
                 '🚀 Transform your career today!'
             );
+            if (conversation) {
+                conversation.messages.push({ role: 'assistant', content: bodyText + '\n\n[Interactive List: View Programs]', timestamp: new Date() });
+                await conversation.save();
+            }
             logger.info('📤 Course list picker sent', { to: phoneNumber });
         } catch (e) {
             logger.error('❌ Course list message failed, falling back to buttons', { error: e.message });
 
             // ── Fallback: if list fails (older WhatsApp), send 3 compact button messages ──
             try {
+                const fallbackText = `📚 *Applied AI for Academic & Professional Excellence*\n💰 ₹25,000+ → *₹3,999*\n✅ Build your AI workspace, research tools & career portfolio.\n\n` +
+                    `🚀 *Full Stack Development with AI (Vibe Coding)*\n💰 ₹25,000+ → *₹3,999*\n✅ Build & deploy a portfolio website, web apps & real projects.\n\n` +
+                    `🤖 *AI Agent Workflow Automation*\n💰 ₹25,000+ → *₹3,999*\n✅ Build AI agents & automation workflows using n8n and OpenClaw.`;
+                
                 await whatsappService.sendButtons(
                     phoneNumber,
                     `📚 *Applied AI for Academic & Professional Excellence*\n💰 ₹25,000+ → *₹3,999*\n✅ Build your AI workspace, research tools & career portfolio.`,
@@ -329,6 +338,10 @@ class ConversationOrchestrator {
                     [{ id: 'course_3', title: "I'm Interested" }],
                     '💡 Join the AI Revolution Today'
                 );
+                if (conversation) {
+                    conversation.messages.push({ role: 'assistant', content: fallbackText + '\n\n[Fallback Course Buttons Sent]', timestamp: new Date() });
+                    await conversation.save();
+                }
             } catch (fallbackErr) {
                 logger.error('❌ Fallback buttons also failed', { error: fallbackErr.message });
             }
@@ -445,21 +458,22 @@ class ConversationOrchestrator {
     }
 
     // ─── First-ever welcome: Skillbridge intro + course CTAs + brochure/poster
-    async _sendFirstWelcome(phoneNumber) {
+    async _sendFirstWelcome(phoneNumber, lead, conversation) {
         // Welcome text
+        const welcomeText = `👋 Thanks for reaching out to WeLe IntelliTech!\n\nI'm WeLe AI Assisted — your smart learning guide.\n\nWe're excited to introduce our flagship offer this summer! WeLe AI Skillbridge Camp 2026 features 3 premium 4-week career transformation programs, each worth Rs 25,000+, available for just Rs 3,999 per program.\n\nOffer ends April 10, 2026. Here are the 3 programs — please select the one you'd like to join from the menu below! 👇`;
         try {
-            await whatsappService.sendText(
-                phoneNumber,
-                `👋 Thanks for reaching out to WeLe IntelliTech!\n\nI'm WeLe AI Assisted — your smart learning guide.\n\nWe're excited to introduce our flagship offer this summer! WeLe AI Skillbridge Camp 2026 features 3 premium 4-week career transformation programs, each worth Rs 25,000+, available for just Rs 3,999 per program.\n\nOffer ends April 10, 2026. Here are the 3 programs — please select the one you'd like to join from the menu below! 👇`
-            );
+            await whatsappService.sendText(phoneNumber, welcomeText);
+            if (conversation) {
+                conversation.messages.push({ role: 'assistant', content: welcomeText, timestamp: new Date() });
+                await conversation.save();
+            }
         } catch (e) {
             logger.error('❌ First welcome msg failed', { error: e.message });
         }
 
         await new Promise(r => setTimeout(r, 800));
-        await this._sendCourseCTAMessages(phoneNumber);
+        await this._sendCourseCTAMessages(phoneNumber, lead, conversation);
         await new Promise(r => setTimeout(r, 600));
-
 
         try {
             await whatsappService.client.post('/messages', {
@@ -469,6 +483,16 @@ class ConversationOrchestrator {
                 type: 'image',
                 image: { link: ASSET_URL_POSTER, caption: '🏕️ WeLe AI Skillbridge Camp 2026 — Summer Offer ₹3,999 | Ends April 10' },
             });
+            if (conversation) {
+                conversation.messages.push({
+                    role: 'assistant',
+                    content: '🏕️ WeLe AI Skillbridge Camp 2026 — Summer Offer ₹3,999 | Ends April 10',
+                    message_type: 'image',
+                    metadata: { media_url: ASSET_URL_POSTER },
+                    timestamp: new Date()
+                });
+                await conversation.save();
+            }
         } catch (e) {
             logger.error('❌ First welcome poster failed', { error: e.message });
         }
