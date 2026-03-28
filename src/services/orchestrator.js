@@ -460,14 +460,6 @@ class ConversationOrchestrator {
         await this._sendCourseCTAMessages(phoneNumber);
         await new Promise(r => setTimeout(r, 600));
 
-        // Send brochure + poster
-        try {
-            await whatsappService.sendDocument(phoneNumber, ASSET_URL_BROCHURE, '📄 WeLe AI Skillbridge Camp 2026 — Program Brochure', 'WeLe_Skillbridge_Brochure.pdf');
-        } catch (e) {
-            logger.error('❌ First welcome brochure failed', { error: e.message });
-        }
-
-        await new Promise(r => setTimeout(r, 400));
 
         try {
             await whatsappService.client.post('/messages', {
