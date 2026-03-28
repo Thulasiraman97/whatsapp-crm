@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import styles from './CommentsPage.module.css';
 
 export default function CommentsPage() {
@@ -12,24 +11,26 @@ export default function CommentsPage() {
 
     const fetchPosts = async () => {
         try {
-            const res = await axios.get('/api/facebook/posts');
-            if (res.data.success) {
-                setPosts(res.data.data);
+            const res = await fetch('/api/facebook/posts');
+            const data = await res.json();
+            if (data.success) {
+                setPosts(data.data);
             }
         } catch (err) {
             console.error('Failed to load posts', err);
         }
     };
 
-    const fetchComments = async (postId = selectedPost) => {
+    const fetchComments = async (postId = 'all') => {
         try {
             setLoading(true);
-            const res = await axios.get(`/api/facebook/comments?post_id=${postId}`);
-            if (res.data.success) {
-                setComments(res.data.data);
+            const res = await fetch(`/api/facebook/comments?post_id=${postId}`);
+            const data = await res.json();
+            if (data.success) {
+                setComments(data.data);
             }
         } catch (err) {
-            setError(err.response?.data?.error || err.message);
+            setError(err.message);
         } finally {
             setLoading(false);
         }
@@ -39,19 +40,25 @@ export default function CommentsPage() {
         try {
             setSyncing(true);
             setError(null);
-            const res = await axios.post('/api/facebook/comments/sync', { post_id: selectedPost });
-            if (res.data.success) {
+            const res = await fetch('/api/facebook/comments/sync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ post_id: selectedPost })
+            });
+            const data = await res.json();
+            if (data.success) {
                 await fetchComments(selectedPost);
+            } else {
+                setError(data.error || 'Sync failed');
             }
         } catch (err) {
-            setError(err.response?.data?.error || err.message);
+            setError(err.message);
         } finally {
             setSyncing(false);
         }
     };
 
     const handleDownload = () => {
-        // Direct trigger to download Excel
         window.open(`/api/facebook/comments/export?post_id=${selectedPost}`, '_blank');
     };
 
@@ -80,28 +87,28 @@ export default function CommentsPage() {
             <div className={styles.header}>
                 <h1 className={styles.title}>Instagram / Facebook Comments</h1>
                 <div className={styles.actions}>
-                    <select 
-                        value={selectedPost} 
+                    <select
+                        value={selectedPost}
                         onChange={handlePostChange}
                         className={styles.postSelect}
                     >
                         <option value="all">All Posts</option>
                         {posts.map(p => (
                             <option key={p.id} value={p.id}>
-                                {p.message ? (p.message.substring(0, 30) + (p.message.length > 30 ? '...' : '')) : p.id}
+                                {p.message ? (p.message.substring(0, 40) + (p.message.length > 40 ? '...' : '')) : p.id}
                             </option>
                         ))}
                     </select>
 
-                    <button 
-                        className={styles.syncBtn} 
-                        onClick={handleSync} 
+                    <button
+                        className={styles.syncBtn}
+                        onClick={handleSync}
                         disabled={syncing}
                     >
                         {syncing ? '🔄 Syncing...' : '🔄 Sync from Cloud'}
                     </button>
-                    <button 
-                        className={styles.downloadBtn} 
+                    <button
+                        className={styles.downloadBtn}
                         onClick={handleDownload}
                     >
                         📥 Download Excel
@@ -115,7 +122,7 @@ export default function CommentsPage() {
                 {loading ? (
                     <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading comments...</div>
                 ) : comments.length === 0 ? (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>No comments found. Click Sync to fetch them.</div>
+                    <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>No comments found. Click Sync to fetch from Meta.</div>
                 ) : (
                     <table className={styles.table}>
                         <thead>
