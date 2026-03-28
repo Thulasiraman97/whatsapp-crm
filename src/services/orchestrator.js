@@ -42,7 +42,7 @@ const COURSES = {
         shortDesc: 'Build an AI-powered workspace, smart research tools, and a career-ready portfolio — for any student or learner.',
         value: '₹25,000+',
         offer: '₹3,999',
-        brochureFile: 'Applied AI for Academic - Professional Excellence_Brochure.pdf',
+        brochureFile: 'applied_ai_brochure.pdf',
     },
     course_2: {
         id: 'course_2',
@@ -50,7 +50,7 @@ const COURSES = {
         shortDesc: 'Build real websites, web apps, and a live portfolio using AI-assisted coding tools. Get deployed projects to showcase.',
         value: '₹25,000+',
         offer: '₹3,999',
-        brochureFile: 'Full Stack Development with AI Vibe Coding_Brochure.pdf',
+        brochureFile: 'fullstack_brochure.pdf',
     },
     course_3: {
         id: 'course_3',
@@ -58,7 +58,7 @@ const COURSES = {
         shortDesc: 'Build working AI agents and automations using n8n and OpenClaw. Automate real business workflows.',
         value: '₹25,000+',
         offer: '₹3,999',
-        brochureFile: 'AI Agent Workflow Automation_Brochure.pdf',
+        brochureFile: 'ai_agent_brochure.pdf',
     },
 };
 
