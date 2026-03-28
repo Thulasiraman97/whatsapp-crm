@@ -357,7 +357,7 @@ class ConversationOrchestrator {
 
         // 2. Send course-specific brochure PDF directly from disk (upload to WhatsApp Media API)
         try {
-            const brochureLocalPath = path.join(__dirname, '../../client/src/assets', course.brochureFile);
+            const brochureLocalPath = path.join(process.cwd(), 'public/assets', course.brochureFile);
             await whatsappService.sendLocalDocument(phoneNumber, brochureLocalPath, course.brochureFile, `📄 ${course.name} — Program Brochure`);
             logger.info('✅ Course brochure sent', { to: phoneNumber, courseId, file: course.brochureFile });
         } catch (e) {

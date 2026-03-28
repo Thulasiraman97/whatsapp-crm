@@ -863,8 +863,8 @@ router.get('/debug-brochure', (req, res) => {
     const cwd = process.cwd();
     const results = {};
     for (const [courseId, filename] of Object.entries(BROCHURE_MAP)) {
-        const p1 = path.join(__dirname, '../../client/src/assets', filename);
-        const p2 = path.join(cwd, 'client/src/assets', filename);
+        const p1 = path.join(__dirname, '../../public/assets', filename);
+        const p2 = path.join(cwd, 'public/assets', filename);
         results[courseId] = {
             filename,
             path_dirname: p1,
@@ -881,7 +881,7 @@ router.get('/brochure/:courseId', (req, res) => {
     const filename = BROCHURE_MAP[courseId];
     if (!filename) return res.status(404).json({ error: 'Course not found' });
 
-    const assetsDir = path.join(process.cwd(), 'client/src/assets');
+    const assetsDir = path.join(process.cwd(), 'public/assets');
     const filePath = path.join(assetsDir, filename);
 
     if (!fs.existsSync(filePath)) {
