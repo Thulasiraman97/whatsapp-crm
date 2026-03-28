@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import styles from './CommentsPage.module.css';
+import styles from './Dashboard.module.css';
 
 export default function CommentsPage() {
     const [comments, setComments] = useState([]);
@@ -83,72 +83,102 @@ export default function CommentsPage() {
     };
 
     return (
-        <div className={styles.container}>
-            <div className={styles.header}>
-                <h1 className={styles.title}>Instagram / Facebook Comments</h1>
-                <div className={styles.actions}>
+        <div style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 40px' }}>
+            {/* Header Row */}
+            <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                    <h2 style={{ fontSize: '26px', fontWeight: '800', margin: 0, color: '#1e293b', letterSpacing: '-0.5px' }}>
+                        Instagram / Facebook Comments
+                    </h2>
+                    <p style={{ fontSize: '14px', margin: '4px 0 0', color: '#475569' }}>
+                        Comments from your Facebook/Instagram posts
+                    </p>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <select
                         value={selectedPost}
                         onChange={handlePostChange}
-                        className={styles.postSelect}
+                        style={{
+                            padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1',
+                            fontSize: '14px', color: '#334155', background: '#ffffff',
+                            cursor: 'pointer', minWidth: '200px', maxWidth: '320px'
+                        }}
                     >
                         <option value="all">All Posts</option>
                         {posts.map(p => (
                             <option key={p.id} value={p.id}>
-                                {p.message ? (p.message.substring(0, 40) + (p.message.length > 40 ? '...' : '')) : p.id}
+                                {p.message ? (p.message.substring(0, 45) + (p.message.length > 45 ? '...' : '')) : p.id}
                             </option>
                         ))}
                     </select>
 
                     <button
-                        className={styles.syncBtn}
                         onClick={handleSync}
                         disabled={syncing}
+                        className={styles.refreshBtn}
                     >
-                        {syncing ? '🔄 Syncing...' : '🔄 Sync from Cloud'}
+                        <span className={styles.refreshIcon}>↻</span>
+                        {syncing ? ' Syncing...' : ' Sync'}
                     </button>
+
                     <button
-                        className={styles.downloadBtn}
                         onClick={handleDownload}
+                        style={{
+                            padding: '8px 16px', borderRadius: '8px',
+                            background: 'rgba(16,185,129,0.1)', color: '#10b981',
+                            border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer',
+                            fontWeight: '600', fontSize: '13px'
+                        }}
                     >
-                        📥 Download Excel
+                        ⬇️ Download Excel
                     </button>
                 </div>
             </div>
 
-            {error && <div className={styles.errorBanner}>{error}</div>}
+            {error && (
+                <div style={{ background: '#fee2e2', color: '#ef4444', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px', fontSize: '14px', border: '1px solid #fca5a5' }}>
+                    {error}
+                </div>
+            )}
 
-            <div className={styles.tableContainer}>
+            {/* Table Card */}
+            <div className={styles.card}>
                 {loading ? (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading comments...</div>
+                    <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>
+                        Loading comments...
+                    </div>
                 ) : comments.length === 0 ? (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>No comments found. Click Sync to fetch from Meta.</div>
+                    <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
+                        No comments found. Click <strong>Sync</strong> to fetch from Meta.
+                    </div>
                 ) : (
-                    <table className={styles.table}>
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Time (IST)</th>
-                                <th>User Name</th>
-                                <th>User ID</th>
-                                <th>Comment</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {comments.map(c => {
-                                const dt = formatDateTime(c.created_time);
-                                return (
-                                    <tr key={c._id}>
-                                        <td className={styles.tdDate}>{dt.date}</td>
-                                        <td className={styles.tdTime}>{dt.time}</td>
-                                        <td className={styles.tdName}>{c.user_name}</td>
-                                        <td className={styles.tdMono}>{c.user_id}</td>
-                                        <td className={styles.tdMessage}>{c.message}</td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Time (IST)</th>
+                                    <th>User Name</th>
+                                    <th>User ID</th>
+                                    <th>Comment</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {comments.map((c, i) => {
+                                    const dt = formatDateTime(c.created_time);
+                                    return (
+                                        <tr key={c._id} className={styles.tableRow} style={{ animationDelay: `${i * 0.03}s` }}>
+                                            <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.date}</td>
+                                            <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.time}</td>
+                                            <td><strong>{c.user_name}</strong></td>
+                                            <td className={styles.mono} style={{ fontSize: '12px', color: '#94a3b8' }}>{c.user_id}</td>
+                                            <td style={{ maxWidth: '400px', lineHeight: '1.5' }}>{c.message}</td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
             </div>
         </div>
