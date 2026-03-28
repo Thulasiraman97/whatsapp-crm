@@ -858,23 +858,6 @@ const BROCHURE_MAP = {
     course_3: 'ai_agent_brochure.pdf',
 };
 
-// Debug: check if brochure files exist on this server
-router.get('/debug-brochure', (req, res) => {
-    const cwd = process.cwd();
-    const results = {};
-    for (const [courseId, filename] of Object.entries(BROCHURE_MAP)) {
-        const p1 = path.join(__dirname, '../assets', filename);
-        const p2 = path.join(cwd, 'src/assets', filename);
-        results[courseId] = {
-            filename,
-            path_dirname: p1,
-            exists_dirname: fs.existsSync(p1),
-            path_cwd: p2,
-            exists_cwd: fs.existsSync(p2),
-        };
-    }
-    res.json({ __dirname, cwd, files: results });
-});
 
 router.get('/brochure/:courseId', (req, res) => {
     const { courseId } = req.params;
