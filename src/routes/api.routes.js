@@ -63,6 +63,20 @@ router.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'WeLe WhatsApp Automation', uptime: process.uptime() });
 });
 
+// ─── System Settings ────────────────────────────────
+import orchestrator from '../services/orchestrator.js';
+
+router.get('/settings/ai', (req, res) => {
+    res.json({ success: true, ai_enabled: orchestrator.isGlobalAiEnabled });
+});
+
+router.post('/settings/ai', (req, res) => {
+    const { ai_enabled } = req.body;
+    if (typeof ai_enabled !== 'boolean') return res.status(400).json({ success: false, error: 'ai_enabled must be boolean' });
+    orchestrator.setGlobalAi(ai_enabled);
+    res.json({ success: true, ai_enabled: orchestrator.isGlobalAiEnabled });
+});
+
 // ─── Dashboard Stats ────────────────────────────────
 router.get('/dashboard', async (req, res) => {
     try {

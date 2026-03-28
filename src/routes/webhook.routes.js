@@ -97,6 +97,10 @@ router.post('/webhook', async (req, res) => {
                                 interactiveId = message.interactive.list_reply.id;
                             }
                             break;
+                        case 'button':
+                            messageText = message.button?.text || '[button message]';
+                            interactiveId = message.button?.payload || null;
+                            break;
                         case 'image':
                         case 'document':
                         case 'audio':

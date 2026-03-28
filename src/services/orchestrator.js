@@ -63,6 +63,14 @@ const COURSES = {
 };
 
 class ConversationOrchestrator {
+    // ─── Global AI Master Switch ───────────────────────
+    isGlobalAiEnabled = true;
+
+    setGlobalAi(status) {
+        this.isGlobalAiEnabled = status;
+        logger.info(`🌐 Global AI is now ${status ? 'ENABLED' : 'DISABLED'}`);
+    }
+
     // ─── Main message handler ─────────────────────────
     async handleIncomingMessage(phoneNumber, messageText, messageId, waId, interactiveId = null, messageType = 'text', media = null) {
         try {
@@ -146,7 +154,12 @@ class ConversationOrchestrator {
             }
 
             if (lead.ai_reply_enabled === false) {
-                logger.info('⏸️ AI reply disabled', { phone: phoneNumber });
+                logger.info('⏸️ AI reply disabled for this lead', { phone: phoneNumber });
+                return;
+            }
+
+            if (!this.isGlobalAiEnabled) {
+                logger.info('⏸️ Global AI is disabled, ignoring message', { phone: phoneNumber });
                 return;
             }
 
@@ -364,10 +377,31 @@ class ConversationOrchestrator {
         } catch (e) { logger.warn('⚠️ Lead save failed', { error: e.message }); }
 
         // 1. Coordinator message
-        await whatsappService.sendText(
-            phoneNumber,
-            `Great choice! 🙌\nHere's the brochure & complete program details for your selected course 📄\nOur program coordinator will reach out to you shortly via call to guide you through:\n✔ Course structure\n✔ Outcomes & career benefits\n✔ Offers & enrollment process\nIf you have any immediate questions, feel free to reply here 😊`
-        );
+        const courseLinks = {
+            course_1: 'https://app.wele.in/#/course/69c51fd0868f2504d2fde7fe',
+            course_2: 'https://app.wele.in/#/course/69c52a93868f2504d2fde815',
+            course_3: 'https://app.wele.in/#/course/69c52bb5868f2504d2fde852'
+        };
+        const enrollmentLink = courseLinks[courseId] || 'https://wele.in/#/skill-bridge';
+
+        const ctaMessage = `Great choice! 🙌
+
+You’re just one step away from upgrading your career.
+
+Here’s your brochure & complete program details 📄
+
+This exclusive program is available at just ₹3,999
+
+👉 Enrollment Link: ${enrollmentLink}
+
+🎟 Use Coupon Code: WEL655SP
+
+You can avail this exclusive offer by applying the coupon code at the time of enrollment.
+📞 Contact Number: 93423 35655 (For any clarification)
+
+If you have any questions, feel free to reply here 😊`;
+
+        await whatsappService.sendText(phoneNumber, ctaMessage);
 
         await new Promise(r => setTimeout(r, 500));
 
@@ -460,7 +494,18 @@ class ConversationOrchestrator {
     // ─── First-ever welcome: Skillbridge intro + course CTAs + brochure/poster
     async _sendFirstWelcome(phoneNumber, lead, conversation) {
         // Welcome text
-        const welcomeText = `👋 Thanks for reaching out to WeLe IntelliTech!\n\nI'm WeLe AI Assisted — your smart learning guide.\n\nWe're excited to introduce our flagship offer this summer! WeLe AI Skillbridge Camp 2026 features 3 premium 4-week career transformation programs, each worth Rs 25,000+, available for just Rs 3,999 per program.\n\nOffer ends April 10, 2026. Here are the 3 programs — please select the one you'd like to join from the menu below! 👇`;
+        const welcomeText = `Hello! Glad you're interested. 👋
+
+WeLe IntelliTech offers AI-assisted courses to build real-world IT skills and boost your career.
+
+Our AI Skillbridge Camp includes 3 premium 4-week programs at a special price of ₹3,999
+🎟 Use Coupon Code: WEL655SP
+
+👉 Explore here: https://wele.in/#/skill-bridge
+
+Offer ends April 10, 2026
+
+Here are the 3 programs — please select the one you'd like to join from the menu below! 👇`;
         try {
             await whatsappService.sendText(phoneNumber, welcomeText);
             if (conversation) {
