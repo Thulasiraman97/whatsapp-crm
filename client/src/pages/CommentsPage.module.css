@@ -1,0 +1,141 @@
+.container {
+    padding: 24px 32px;
+    height: 100vh;
+    overflow-y: auto;
+    background-color: #f8fafc;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0;
+}
+
+.actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.postSelect {
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 14px;
+    color: #334155;
+    background-color: #ffffff;
+    cursor: pointer;
+    min-width: 200px;
+    max-width: 300px;
+}
+.postSelect:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.syncBtn, .downloadBtn {
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.syncBtn {
+    background: #e2e8f0;
+    color: #475569;
+}
+.syncBtn:hover:not(:disabled) {
+    background: #cbd5e1;
+}
+
+.downloadBtn {
+    background: #10b981;
+    color: #ffffff;
+    box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2);
+}
+.downloadBtn:hover {
+    background: #059669;
+    transform: translateY(-1px);
+}
+
+.errorBanner {
+    background: #fee2e2;
+    color: #ef4444;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    border: 1px solid #fca5a5;
+}
+
+.tableContainer {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.table th {
+    background: #f1f5f9;
+    padding: 14px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.table td {
+    padding: 16px 20px;
+    font-size: 14px;
+    color: #334155;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.table tr:last-child td {
+    border-bottom: none;
+}
+
+.table tr:hover {
+    background: #f8fafc;
+}
+
+.tdDate, .tdTime {
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.tdName {
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.tdMono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.tdMessage {
+    max-width: 400px;
+    line-height: 1.5;
+}

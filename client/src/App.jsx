@@ -11,6 +11,7 @@ import Reports from './pages/Reports';
 import CallsPage from './pages/CallsPage';
 import TemplatesPage from './pages/TemplatesPage';
 import WhatsAppLeads from './pages/WhatsAppLeads';
+import CommentsPage from './pages/CommentsPage';
 import ActiveCallBar from './components/ActiveCallBar';
 import TelecmiLoginModal from './components/TelecmiLoginModal';
 import LoginPage from './pages/LoginPage';
@@ -243,7 +244,7 @@ export default function App() {
       <ParticleBackground />
 
       {/* Navbar shown on dashboard and calls */}
-      {(page === 'dashboard' || page === 'calls' || page === 'templates' || page === 'whatsapp_leads') && (
+      {(page === 'dashboard' || page === 'calls' || page === 'templates' || page === 'whatsapp_leads' || page === 'fb_comments') && (
         <NavBar activePage={page} onNavigate={setPage} onLogout={handleLogout} />
       )}
 
@@ -255,6 +256,8 @@ export default function App() {
         <TemplatesPage showToast={showToast} onBack={() => setPage('dashboard')} />
       ) : page === 'whatsapp_leads' ? (
         <WhatsAppLeads showToast={showToast} onBack={() => setPage('dashboard')} />
+      ) : page === 'fb_comments' ? (
+        <CommentsPage />
       ) : page === 'reports' ? (
         <>
           <div className={styles.inboxNav} style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 0 32px', background: 'transparent', border: 'none' }}>

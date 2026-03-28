@@ -74,6 +74,13 @@ const config = {
     callerId: process.env.TELECMI_CALLER_ID || '',
     region: process.env.TELECMI_REGION || 'india',
   },
+
+  // Facebook/Instagram API
+  facebook: {
+    pageId: process.env.FB_PAGE_ID || '1042940672228756',
+    appId: process.env.FB_APP_ID || '1538811787221053',
+    accessToken: process.env.FB_PAGE_ACCESS_TOKEN,
+  },
 };
 
 export default config;

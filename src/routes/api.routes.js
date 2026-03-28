@@ -11,7 +11,9 @@ import Campaign from '../models/Campaign.js';
 import Conversation from '../models/Conversation.js';
 import AnalyticsEvent from '../models/AnalyticsEvent.js';
 import WhatsAppLead from '../models/WhatsAppLead.js';
+import CommentLead from '../models/CommentLead.js';
 import crmEngine from '../services/crm.engine.js';
+import facebookService from '../services/facebook.service.js';
 import campaignEngine from '../services/campaign.engine.js';
 import schedulerEngine from '../services/scheduler.engine.js';
 import whatsappService from '../services/whatsapp.service.js';
@@ -890,5 +892,100 @@ router.get('/brochure/:courseId', (req, res) => {
     res.sendFile(filePath);
 });
 
-export default router;
+// ─── Facebook/Instagram Comments API ──────────────────────────────────────
 
+router.get('/facebook/posts', async (req, res) => {
+    try {
+        const posts = await facebookService.getPosts();
+        res.json({ success: true, data: posts });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.post('/facebook/comments/sync', async (req, res) => {
+    try {
+        const { post_id } = req.body;
+        const result = await facebookService.syncComments(post_id);
+        res.json(result);
+    } catch (err) {
+        logger.error('Sync API Error', { error: err.message });
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.get('/facebook/comments', async (req, res) => {
+    try {
+        const { post_id } = req.query;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 50;
+        const skip = (page - 1) * limit;
+
+        const query = post_id && post_id !== 'all' ? { post_id } : {};
+
+        const total = await CommentLead.countDocuments(query);
+        const comments = await CommentLead.find(query)
+            .sort({ created_time: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        res.json({
+            success: true,
+            data: comments,
+            pagination: {
+                total,
+                page,
+                pages: Math.ceil(total / limit)
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.get('/facebook/comments/export', async (req, res) => {
+    try {
+        const { post_id } = req.query;
+        const query = post_id && post_id !== 'all' ? { post_id } : {};
+        const comments = await CommentLead.find(query).sort({ created_time: -1 });
+        
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Instagram Comments');
+        
+        worksheet.columns = [
+            { header: 'Date', key: 'date', width: 14 },
+            { header: 'Time (IST)', key: 'time', width: 14 },
+            { header: 'User Name', key: 'user_name', width: 25 },
+            { header: 'User ID', key: 'user_id', width: 20 },
+            { header: 'Comment', key: 'message', width: 60 },
+            { header: 'Post ID', key: 'post_id', width: 20 },
+        ];
+
+        comments.forEach(c => {
+            const dateObj = new Date(c.created_time);
+            const formattedDate = dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+            // IST AM/PM
+            const formattedTime = dateObj.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+
+            worksheet.addRow({
+                date: formattedDate,
+                time: formattedTime,
+                user_name: c.user_name,
+                user_id: c.user_id,
+                message: c.message,
+                post_id: c.post_id
+            });
+        });
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument/spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="Instagram_Comments_${new Date().getTime()}.xlsx"`);
+        res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+
+        await workbook.xlsx.write(res);
+        res.end();
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+export default router;
