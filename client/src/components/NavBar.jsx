@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import styles from './NavBar.module.css';
 
 const TABS = [
@@ -10,6 +10,31 @@ const TABS = [
 
 export default function NavBar({ activePage, onNavigate, onLogout }) {
     const [hovered, setHovered] = useState(null);
+    const [globalAiEnabled, setGlobalAiEnabled] = useState(true);
+
+    useEffect(() => {
+        fetch('/api/settings/ai')
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    setGlobalAiEnabled(data.ai_enabled);
+                }
+            })
+            .catch(console.error);
+    }, []);
+
+    const toggleGlobalAi = () => {
+        const newValue = !globalAiEnabled;
+        setGlobalAiEnabled(newValue);
+        fetch('/api/settings/ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ai_enabled: newValue })
+        }).catch(err => {
+            console.error('Failed to toggle AI', err);
+            setGlobalAiEnabled(!newValue); // revert on error
+        });
+    };
 
     return (
         <nav className={styles.nav}>
@@ -53,6 +78,29 @@ export default function NavBar({ activePage, onNavigate, onLogout }) {
                     <div className={styles.statusRing} />
                     <span>System Online</span>
                 </div>
+                
+                <button 
+                    onClick={toggleGlobalAi} 
+                    className={styles.globalAiToggle}
+                    style={{
+                        background: globalAiEnabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                        color: globalAiEnabled ? '#10b981' : '#ef4444',
+                        border: `1px solid ${globalAiEnabled ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
+                        padding: '6px 12px',
+                        borderRadius: '16px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        transition: 'all 0.2s ease',
+                    }}
+                    title="Toggle Global AI"
+                >
+                    {globalAiEnabled ? '🤖 Global AI: ON' : '⏸️ Global AI: OFF'}
+                </button>
+
                 {onLogout && (
                     <button className={styles.logoutBtn} onClick={onLogout} title="Logout">
                         ⏻

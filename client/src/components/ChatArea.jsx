@@ -41,7 +41,7 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
     const timerRef = useRef(null);
 
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
     }, [messages]);
 
     // cleanup on unmount

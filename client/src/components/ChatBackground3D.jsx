@@ -39,7 +39,7 @@ export default function ChatBackground3D({ orbitRef }) {
         const controls = new OrbitControls(camera, eventTarget);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
-        controls.autoRotate = true;
+        controls.autoRotate = false;
         controls.autoRotateSpeed = 1.2;
         controls.enableZoom = false;
         controls.enablePan = false;
@@ -150,8 +150,8 @@ export default function ChatBackground3D({ orbitRef }) {
 
             const pulse = 1 + Math.sin(t * 2) * 0.05;
             star.scale.set(pulse, pulse, 1);
-            outerGroup.rotation.z = -t * 0.38;
-            innerGroup.rotation.z =  t * 0.55;
+            // outerGroup.rotation.z = -t * 0.38;
+            // innerGroup.rotation.z =  t * 0.55;
             glowMat.emissiveIntensity = 0.4 + Math.sin(t * 1.5) * 0.18;
 
             const arr = pGeo.attributes.position.array;
@@ -199,8 +199,9 @@ export default function ChatBackground3D({ orbitRef }) {
                 position: 'absolute',
                 inset: 0,
                 zIndex: 0,
-                pointerEvents: 'none',  // canvas never blocks — orbitRef target handles events
+                pointerEvents: 'none',
                 overflow: 'hidden',
+                filter: 'blur(3px)',
             }}
         />
     );

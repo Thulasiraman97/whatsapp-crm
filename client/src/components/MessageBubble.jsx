@@ -272,7 +272,7 @@ export default function MessageBubble({ msg, prevMsg }) {
         }
 
         // ── Interactive ────────────────────────────────────
-        if (mt === 'interactive') return (
+        if (mt === 'interactive' || mt === 'button') return (
             <div className={styles.mediaContent}>
                 <div className={styles.mediaThumb}>🔘</div>
                 <div className={styles.mediaType}>{msg.content || 'Button reply'}</div>
