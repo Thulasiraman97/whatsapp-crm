@@ -13,40 +13,87 @@ class FacebookService {
 
     async getPosts() {
         if (!this.accessToken) throw new Error('Facebook Access Token missing');
-        const feedUrl = `${this.baseUrl}/${this.pageId}/feed`;
-        const res = await axios.get(feedUrl, {
-            params: { fields: 'id,message,created_time', access_token: this.accessToken, limit: 100 }
-        });
-        return res.data.data || [];
+        let allPosts = [];
+
+        // 1. Fetch Facebook Posts
+        try {
+            const feedUrl = `${this.baseUrl}/me/feed`;
+            const fbRes = await axios.get(feedUrl, {
+                params: { fields: 'id,message,created_time', access_token: this.accessToken, limit: 50 }
+            });
+            if (fbRes.data.data) {
+                const fbPosts = fbRes.data.data.map(p => ({
+                    id: p.id,
+                    message: p.message || '[FB Image/Video]',
+                    created_time: p.created_time,
+                    platform: 'facebook'
+                }));
+                allPosts = [...allPosts, ...fbPosts];
+            }
+        } catch (err) {
+            logger.error('Failed to fetch FB Posts', err.message);
+        }
+
+        // 2. Fetch Instagram Posts
+        try {
+            const meRes = await axios.get(`${this.baseUrl}/me?fields=instagram_business_account`, {
+                params: { access_token: this.accessToken }
+            });
+            const igId = meRes.data?.instagram_business_account?.id;
+
+            if (igId) {
+                const igRes = await axios.get(`${this.baseUrl}/${igId}/media`, {
+                    params: { fields: 'id,caption,timestamp', access_token: this.accessToken, limit: 50 }
+                });
+                if (igRes.data.data) {
+                    const igPosts = igRes.data.data.map(p => ({
+                        id: p.id,
+                        message: p.caption || '[IG Image/Reel]',
+                        created_time: p.timestamp,
+                        platform: 'instagram'
+                    }));
+                    allPosts = [...allPosts, ...igPosts];
+                }
+            }
+        } catch (err) {
+            logger.error('Failed to fetch IG Posts', err.message);
+        }
+
+        // Sort by newest first
+        allPosts.sort((a, b) => new Date(b.created_time) - new Date(a.created_time));
+
+        // Deduplicate cross-posts by identical message content (or ID if somehow identical)
+        const uniquePosts = [];
+        const seenMessages = new Set();
+        for (const post of allPosts) {
+            const trimmedMsg = (post.message || '').trim().substring(0, 50);
+            if (!seenMessages.has(trimmedMsg)) {
+                seenMessages.add(trimmedMsg);
+                uniquePosts.push(post);
+            }
+        }
+
+        return uniquePosts;
     }
 
     async syncComments(postId = null) {
         if (!this.accessToken) {
-            throw new Error('Facebook Access Token is missing in configuration. Cannot sync.');
+            throw new Error('Facebook Access Token is missing in configuration.');
         }
 
         let syncedCount = 0;
         try {
-            logger.info('🔄 Starting Facebook/Instagram Comments Sync...', { pageId: this.pageId, postId });
-
-            // 1. Fetch Posts / Feed
+            logger.info('🔄 Starting Meta Comments Sync...', { postId });
+            
+            // 1. Determine what posts to sync
             let posts = [];
             if (postId && postId !== 'all') {
                 posts = [{ id: postId }];
             } else {
-                const feedUrl = `${this.baseUrl}/${this.pageId}/feed`;
-                const feedResponse = await axios.get(feedUrl, {
-                    params: {
-                        fields: 'id,message,created_time',
-                        access_token: this.accessToken,
-                        limit: 25 // Fetch recent 25 posts
-                    }
-                });
-                posts = feedResponse.data.data || [];
+                posts = await this.getPosts();
             }
 
             if (!posts || posts.length === 0) {
-                logger.info('No posts found to sync.');
                 return { success: true, count: 0, message: 'No posts found to sync.' };
             }
 
@@ -55,53 +102,57 @@ class FacebookService {
                 const commentsUrl = `${this.baseUrl}/${post.id}/comments`;
                 let hasNextPage = true;
                 let currentUrl = commentsUrl;
+                // IG uses 'text' and 'timestamp', FB uses 'message' and 'created_time'
                 let params = {
-                    fields: 'id,from{id,name},message,created_time',
+                    fields: 'id,from{id,name,username},message,text,created_time,timestamp',
                     access_token: this.accessToken,
-                    limit: 100 // Fetch up to 100 comments per request
+                    limit: 100
                 };
 
                 while (hasNextPage) {
-                    const commentsResponse = await axios.get(currentUrl, { params });
-                    const comments = commentsResponse.data.data;
+                    const res = await axios.get(currentUrl, { params }).catch(() => null);
+                    if (!res || !res.data) break;
 
+                    const comments = res.data.data;
                     if (comments && comments.length > 0) {
                         for (const comment of comments) {
-                            if (!comment.from) continue; // Skip if from is empty (e.g. system comments)
+                            if (!comment.from && !comment.username) continue;
 
-                            // 3. Upsert into database based on comment_id
+                            // Normalize data between IG and FB
+                            const commentText = comment.text || comment.message || '';
+                            const commentTime = comment.timestamp || comment.created_time;
+                            const userName = comment.from?.username || comment.from?.name || comment.username || 'IG User';
+                            const userId = comment.from?.id || 'hidden';
+
                             const updated = await CommentLead.findOneAndUpdate(
                                 { comment_id: comment.id },
                                 {
-                                    user_id: comment.from.id,
-                                    user_name: comment.from.name,
-                                    message: comment.message,
+                                    user_id: userId,
+                                    user_name: userName,
+                                    message: commentText,
                                     post_id: post.id,
-                                    created_time: new Date(comment.created_time),
+                                    created_time: new Date(commentTime),
                                 },
                                 { upsert: true, new: true, setDefaultsOnInsert: true }
                             );
-
-                            // We can track if it was an insert or update, but for simplicity we rely on findOneAndUpdate
                             syncedCount++;
                         }
                     }
 
-                    // Check for pagination
-                    if (commentsResponse.data.paging && commentsResponse.data.paging.next) {
-                        currentUrl = commentsResponse.data.paging.next;
-                        params = {}; // Pagination URL already has access token and cursor
+                    if (res.data.paging && res.data.paging.next) {
+                        currentUrl = res.data.paging.next;
+                        params = {}; // Pagination URLs already contain tokens
                     } else {
                         hasNextPage = false;
                     }
                 }
             }
 
-            logger.info('✅ Facebook/Instagram Comments Sync Completed', { syncedCount });
+            logger.info('✅ Meta Comments Sync Completed', { syncedCount });
             return { success: true, count: syncedCount };
 
         } catch (error) {
-            logger.error('❌ Failed to sync Facebook/Instagram Comments', { error: error.message, meta: error.response?.data });
+            logger.error('❌ Failed to sync Meta Comments', { error: error.message });
             throw error;
         }
     }

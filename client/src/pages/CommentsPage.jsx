@@ -103,17 +103,23 @@ export default function CommentsPage() {
                             value={selectedPost}
                             onChange={handlePostChange}
                             style={{
-                                padding: '7px 10px', borderRadius: '8px',
-                                border: '1px solid rgba(255,255,255,0.1)',
-                                fontSize: '13px', color: '#e2e8f0',
-                                background: 'rgba(255,255,255,0.08)',
-                                cursor: 'pointer', minWidth: '180px', maxWidth: '300px',
-                                outline: 'none'
+                                padding: '8px 14px', 
+                                borderRadius: '8px',
+                                border: '1px solid #1e293b',
+                                fontSize: '13.5px', 
+                                fontWeight: '500',
+                                color: '#0f172a',
+                                background: '#f8fafc',
+                                cursor: 'pointer', 
+                                minWidth: '220px', 
+                                maxWidth: '340px',
+                                outline: 'none',
+                                boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
                             }}
                         >
-                            <option value="all" style={{ background: '#1e293b' }}>All Posts</option>
+                            <option value="all" style={{ background: '#fff', color: '#0f172a' }}>All Posts</option>
                             {posts.map(p => (
-                                <option key={p.id} value={p.id} style={{ background: '#1e293b' }}>
+                                <option key={p.id} value={p.id} style={{ background: '#fff', color: '#0f172a' }}>
                                     {p.message ? (p.message.substring(0, 45) + (p.message.length > 45 ? '...' : '')) : p.id}
                                 </option>
                             ))}
