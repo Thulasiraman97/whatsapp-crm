@@ -103,10 +103,10 @@ class FacebookService {
                 let hasNextPage = true;
                 let currentUrl = commentsUrl;
                 
-                // IG API strictly rejects 'from' and uses 'username'/'text'. FB uses 'from'/'message'.
+                // IG uses 'replies' for nested comments, FB uses 'comments'
                 const fields = post.platform === 'instagram' 
-                    ? 'id,username,text,timestamp' 
-                    : 'id,from{id,name},message,created_time';
+                    ? 'id,username,text,timestamp,replies{id,username,text,timestamp}' 
+                    : 'id,from{id,name},message,created_time,comments{id,from{id,name},message,created_time}';
 
                 let params = {
                     fields: fields,
@@ -122,14 +122,29 @@ class FacebookService {
                     
                     if (!res || !res.data) break;
 
-                    const comments = res.data.data;
-                    if (comments && comments.length > 0) {
-                        for (const comment of comments) {
+                    const rootComments = res.data.data;
+                    if (rootComments && rootComments.length > 0) {
+                        
+                        // Flatten comments and replies into one single array
+                        let allComments = [];
+                        for (const rc of rootComments) {
+                            allComments.push(rc);
+                            // IG nested comments
+                            if (rc.replies && rc.replies.data) {
+                                allComments.push(...rc.replies.data);
+                            }
+                            // FB nested comments
+                            if (rc.comments && rc.comments.data) {
+                                allComments.push(...rc.comments.data);
+                            }
+                        }
+
+                        for (const comment of allComments) {
                             if (!comment.from && !comment.username) continue;
 
                             // Normalize data between IG and FB
                             const commentText = comment.text || comment.message || '';
-                            const commentTime = comment.timestamp || comment.created_time;
+                            const commentTime = comment.timestamp || comment.created_time || new Date().toISOString();
                             const userName = comment.from?.name || comment.username || 'Unknown User';
                             const userId = comment.from?.id || comment.username || 'hidden';
 
