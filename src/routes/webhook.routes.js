@@ -6,6 +6,7 @@ import config from '../config/index.js';
 import orchestrator from '../services/orchestrator.js';
 import logger from '../utils/logger.js';
 import Conversation from '../models/Conversation.js';
+import CommentLead from '../models/CommentLead.js';
 import axios from 'axios';
 
 const router = Router();
@@ -31,7 +32,71 @@ router.post('/webhook', async (req, res) => {
 
     try {
         const body = req.body;
+        const io = req.app.get('io');
 
+        // 🟢 1. Handle Instagram & Facebook Comments (Real-time)
+        if (body.object === 'instagram' || body.object === 'page') {
+            const entries = body.entry || [];
+            for (const entry of entries) {
+                const changes = entry.changes || [];
+                for (const change of changes) {
+                    // Instagram field is 'comments', Facebook field is 'feed'
+                    if (change.field === 'comments' || change.field === 'feed') {
+                        const value = change.value;
+                        if (!value || value.verb === 'remove') continue; // Skip deletions
+
+                        // Extract data
+                        const commentId = value.id || value.comment_id;
+                        const message = value.text || value.message;
+                        const userName = value.from?.name || value.from?.username || 'Unknown User';
+                        const userId = value.from?.id || 'hidden';
+                        
+                        // Handle FB page_id_post_id vs IG media_id
+                        let postId = value.id?.split('_')[0] || value.post_id || value.media?.id;
+
+                        if (commentId && message) {
+                            logger.info(`✨ Real-time Comment Detected`, { platform: body.object, userName, message: message.substring(0, 50) });
+                            
+                            await CommentLead.findOneAndUpdate(
+                                { comment_id: commentId },
+                                {
+                                    user_id: userId,
+                                    user_name: userName,
+                                    message: message,
+                                    post_id: postId,
+                                    created_time: new Date()
+                                },
+                                { upsert: true, new: true }
+                            );
+
+                            // Notify frontend to refresh comments table
+                            if (io) io.emit('comment_received', { post_id: postId });
+
+                            // Send Notification to Zoho Cliq
+                            if (config.zohoCliq?.webhookUrl && body.object === 'instagram') {
+                                try {
+                                    const now = new Date();
+                                    const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+                                    const istTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+
+                                    const cliqMsg = `*Instagram*\n*user name:* ${userName}\n*user ID:* ${userId}\n*Date:* ${istDate}\n*Time:* ${istTime}\n*comment:* ${message}`;
+                                    
+                                    await axios.post(config.zohoCliq.webhookUrl, {
+                                        text: cliqMsg
+                                    });
+                                    logger.info('📱 Zoho Cliq notification sent for Instagram comment');
+                                } catch (cliqErr) {
+                                    logger.error('❌ Failed to send Zoho Cliq notification', { error: cliqErr.message });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return;
+        }
+
+        // 🔵 2. Handle WhatsApp Messages
         if (body.object !== 'whatsapp_business_account') return;
 
         const entries = body.entry || [];

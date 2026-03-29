@@ -104,14 +104,6 @@ export default function WhatsAppLeads({ showToast, onBack }) {
     return (
         <div style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 40px' }}>
 
-            {onBack && (
-                <div style={{ marginBottom: '16px' }}>
-                    <button className={styles.backBtn} onClick={onBack}>
-                        ← Back to Inbox
-                    </button>
-                </div>
-            )}
-
             {/* Single card — header + stats + table */}
             <div className={styles.card}>
 

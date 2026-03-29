@@ -620,8 +620,17 @@ router.get('/inbox', async (req, res) => {
         
         console.log(`📡 [API] /inbox called: Found ${conversations.length} records in DB`);
 
+        // Bulk-fetch lead names for all phone numbers in one DB query
+        const phones = conversations.map(c => c.phone_number);
+        const leads = await Lead.find({ phone_number: { $in: phones } }, 'phone_number name').lean();
+        const leadNameMap = {};
+        for (const l of leads) {
+            leadNameMap[l.phone_number] = l.name || null;
+        }
+
         const inbox = conversations.map(c => ({
             phone_number: c.phone_number,
+            name: leadNameMap[c.phone_number] || null,
             session_id: c.session_id,
             status: c.status,
             unread_count: c.unread_count || 0,
@@ -842,7 +851,7 @@ router.get('/whatsapp-leads/export', async (req, res) => {
             });
         });
 
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument/spreadsheetml.sheet');
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="WhatsApp_Leads_${new Date().getTime()}.xlsx"`);
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
 
@@ -918,10 +927,18 @@ router.get('/facebook/comments', async (req, res) => {
     try {
         const { post_id } = req.query;
         const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 50;
+        const limit = parseInt(req.query.limit) || 100;
         const skip = (page - 1) * limit;
 
-        const query = post_id && post_id !== 'all' ? { post_id } : {};
+        let query = {
+            user_name: { $not: /wele\.intellitech/i },
+            user_id: { $not: /wele\.intellitech/i }
+        };
+
+        if (post_id && post_id !== 'all') {
+            const ids = post_id.split(',');
+            query.post_id = { $in: ids };
+        }
 
         const total = await CommentLead.countDocuments(query);
         const comments = await CommentLead.find(query)
@@ -946,7 +963,16 @@ router.get('/facebook/comments', async (req, res) => {
 router.get('/facebook/comments/export', async (req, res) => {
     try {
         const { post_id } = req.query;
-        const query = post_id && post_id !== 'all' ? { post_id } : {};
+        let query = {
+            user_name: { $not: /wele\.intellitech/i },
+            user_id: { $not: /wele\.intellitech/i }
+        };
+
+        if (post_id && post_id !== 'all') {
+            const ids = post_id.split(',');
+            query.post_id = { $in: ids };
+        }
+
         const comments = await CommentLead.find(query).sort({ created_time: -1 });
         
         const workbook = new ExcelJS.Workbook();
@@ -957,14 +983,12 @@ router.get('/facebook/comments/export', async (req, res) => {
             { header: 'Time (IST)', key: 'time', width: 14 },
             { header: 'User Name', key: 'user_name', width: 25 },
             { header: 'User ID', key: 'user_id', width: 20 },
-            { header: 'Comment', key: 'message', width: 60 },
-            { header: 'Post ID', key: 'post_id', width: 20 },
+            { header: 'Comment', key: 'message', width: 60 }
         ];
 
         comments.forEach(c => {
             const dateObj = new Date(c.created_time);
             const formattedDate = dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
-            // IST AM/PM
             const formattedTime = dateObj.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
 
             worksheet.addRow({
@@ -972,8 +996,7 @@ router.get('/facebook/comments/export', async (req, res) => {
                 time: formattedTime,
                 user_name: c.user_name,
                 user_id: c.user_id,
-                message: c.message,
-                post_id: c.post_id
+                message: c.message
             });
         });
 

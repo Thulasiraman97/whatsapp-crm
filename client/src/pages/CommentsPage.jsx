@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import styles from './Dashboard.module.css';
 
-export default function CommentsPage() {
+export default function CommentsPage({ socket }) {
     const [comments, setComments] = useState([]);
     const [posts, setPosts] = useState([]);
     const [selectedPost, setSelectedPost] = useState('all');
@@ -35,6 +35,17 @@ export default function CommentsPage() {
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (!socket) return;
+
+        const handleNewComment = () => {
+            fetchComments(selectedPost);
+        };
+
+        socket.on('comment_received', handleNewComment);
+        return () => socket.off('comment_received', handleNewComment);
+    }, [socket, selectedPost]);
 
     const handleSync = async () => {
         try {
@@ -174,7 +185,6 @@ export default function CommentsPage() {
                                     <th>Date</th>
                                     <th>Time (IST)</th>
                                     <th>User Name</th>
-                                    <th>User ID</th>
                                     <th>Comment</th>
                                 </tr>
                             </thead>
@@ -186,8 +196,7 @@ export default function CommentsPage() {
                                             <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.date}</td>
                                             <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.time}</td>
                                             <td><strong>{c.user_name}</strong></td>
-                                            <td className={styles.mono} style={{ fontSize: '12px', color: '#94a3b8' }}>{c.user_id}</td>
-                                            <td style={{ maxWidth: '400px', lineHeight: '1.5' }}>{c.message}</td>
+                                            <td style={{ maxWidth: '600px', lineHeight: '1.5' }}>{c.message}</td>
                                         </tr>
                                     );
                                 })}

@@ -3,7 +3,10 @@ import Spinner from './Spinner';
 import styles from './Sidebar.module.css';
 
 export default function Sidebar({ conversations, loading, activePhone, onSelect, onRefresh, onNewChat, searchQuery, onSearch }) {
-    const filtered = conversations.filter(c => c.phone_number.includes(searchQuery));
+    const filtered = conversations.filter(c =>
+        c.phone_number.includes(searchQuery) ||
+        (c.name && c.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
 
     return (
         <aside className={styles.sidebar}>
@@ -115,7 +118,8 @@ function ConvItem({ conv, active, onClick, index }) {
 
             {/* Info */}
             <div className={styles.info}>
-                <div className={styles.phone}>{conv.phone_number}</div>
+                <div className={styles.phone}>{conv.name || conv.phone_number}</div>
+                {conv.name && <div style={{ fontSize: '11px', color: 'rgba(148,163,184,0.7)', marginBottom: '2px', fontFamily: 'monospace' }}>{conv.phone_number}</div>}
                 <div className={styles.preview}>{preview}</div>
             </div>
 

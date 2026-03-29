@@ -80,6 +80,12 @@ const config = {
     pageId: process.env.FB_PAGE_ID || '1042940672228756',
     appId: process.env.FB_APP_ID || '1538811787221053',
     accessToken: process.env.FB_PAGE_ACCESS_TOKEN,
+    instagramAccessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
+  },
+
+  // Zoho Cliq
+  zohoCliq: {
+    webhookUrl: process.env.ZOHO_CLIQ_WEBHOOK_URL || '',
   },
 };
 

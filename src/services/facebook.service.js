@@ -6,12 +6,44 @@ import logger from '../utils/logger.js';
 class FacebookService {
     constructor() {
         this.pageId = config.facebook.pageId;
-        this.accessToken = config.facebook.accessToken;
+        this.accessToken = config.facebook.accessToken;         // FB Page Token
+        this.igAccessToken = config.facebook.instagramAccessToken || config.facebook.accessToken; // IG Token
         this.version = 'v24.0';
         this.baseUrl = `https://graph.facebook.com/${this.version}`;
     }
 
     async getPosts() {
+        const posts = await this.getAllPosts();
+        
+        // Group posts by message to aggregate cross-posted IDs
+        const uniquePostsMap = new Map();
+        for (const post of posts) {
+            const msgKey = (post.message || '').trim().toLowerCase().substring(0, 100);
+            if (!uniquePostsMap.has(msgKey)) {
+                uniquePostsMap.set(msgKey, {
+                    ...post,
+                    all_ids: [post.id]
+                });
+            } else {
+                uniquePostsMap.get(msgKey).all_ids.push(post.id);
+            }
+        }
+
+        // Return aggregated posts where 'id' is a comma-separated list of all platform IDs
+        return Array.from(uniquePostsMap.values()).map(p => ({
+            ...p,
+            id: p.all_ids.join(',')
+        }));
+    }
+
+    // Normalizes FB IDs like 'PageId_PostId' or 'PostId' into just 'PostId'
+    // Instagram IDs are already raw numbers.
+    normalizeId(id) {
+        if (!id) return id;
+        return id.includes('_') ? id.split('_')[1] : id;
+    }
+
+    async getAllPosts() {
         if (!this.accessToken) throw new Error('Facebook Access Token missing');
         let allPosts = [];
 
@@ -19,7 +51,7 @@ class FacebookService {
         try {
             const feedUrl = `${this.baseUrl}/me/feed`;
             const fbRes = await axios.get(feedUrl, {
-                params: { fields: 'id,message,created_time', access_token: this.accessToken, limit: 50 }
+                params: { fields: 'id,message,created_time', access_token: this.accessToken, limit: 100 }
             });
             if (fbRes.data.data) {
                 const fbPosts = fbRes.data.data.map(p => ({
@@ -34,46 +66,26 @@ class FacebookService {
             logger.error('Failed to fetch FB Posts', err.message);
         }
 
-        // 2. Fetch Instagram Posts
+        // 2. Fetch Instagram Posts (using IG access token)
         try {
-            const meRes = await axios.get(`${this.baseUrl}/me?fields=instagram_business_account`, {
-                params: { access_token: this.accessToken }
+            const igRes = await axios.get(`${this.baseUrl}/me/media`, {
+                params: { fields: 'id,caption,timestamp', access_token: this.igAccessToken, limit: 100 }
             });
-            const igId = meRes.data?.instagram_business_account?.id;
-
-            if (igId) {
-                const igRes = await axios.get(`${this.baseUrl}/${igId}/media`, {
-                    params: { fields: 'id,caption,timestamp', access_token: this.accessToken, limit: 50 }
-                });
-                if (igRes.data.data) {
-                    const igPosts = igRes.data.data.map(p => ({
-                        id: p.id,
-                        message: p.caption || '[IG Image/Reel]',
-                        created_time: p.timestamp,
-                        platform: 'instagram'
-                    }));
-                    allPosts = [...allPosts, ...igPosts];
-                }
+            if (igRes.data.data) {
+                const igPosts = igRes.data.data.map(p => ({
+                    id: p.id,
+                    message: p.caption || '[IG Image/Reel]',
+                    created_time: p.timestamp,
+                    platform: 'instagram'
+                }));
+                allPosts = [...allPosts, ...igPosts];
             }
         } catch (err) {
             logger.error('Failed to fetch IG Posts', err.message);
         }
 
-        // Sort by newest first
         allPosts.sort((a, b) => new Date(b.created_time) - new Date(a.created_time));
-
-        // Deduplicate cross-posts by identical message content (or ID if somehow identical)
-        const uniquePosts = [];
-        const seenMessages = new Set();
-        for (const post of allPosts) {
-            const trimmedMsg = (post.message || '').trim().substring(0, 50);
-            if (!seenMessages.has(trimmedMsg)) {
-                seenMessages.add(trimmedMsg);
-                uniquePosts.push(post);
-            }
-        }
-
-        return uniquePosts;
+        return allPosts;
     }
 
     async syncComments(postId = null) {
@@ -83,14 +95,20 @@ class FacebookService {
 
         let syncedCount = 0;
         try {
-            logger.info('🔄 Starting Meta Comments Sync...', { postId });
             
-            // 1. Determine what posts to sync
+            // 1. Determine which posts to sync
             let posts = [];
             if (postId && postId !== 'all') {
-                posts = [{ id: postId }];
+                const requestedIds = postId.split(',');
+                const allFetchedPosts = await this.getAllPosts();
+                // Find all posts that match ANY of requested IDs
+                posts = allFetchedPosts.filter(p => requestedIds.includes(p.id));
+                // Fallback for direct IDs not in recent feed
+                if (posts.length === 0) {
+                    posts = requestedIds.map(rid => ({ id: rid, platform: rid.includes('_') ? 'facebook' : 'instagram' }));
+                }
             } else {
-                posts = await this.getPosts();
+                posts = await this.getAllPosts(); 
             }
 
             if (!posts || posts.length === 0) {
@@ -108,15 +126,16 @@ class FacebookService {
                     ? 'id,username,text,timestamp,replies{id,username,text,timestamp}' 
                     : 'id,from{id,name},message,created_time,comments{id,from{id,name},message,created_time}';
 
+                // Use correct token per platform
+                const tokenForPost = post.platform === 'instagram' ? this.igAccessToken : this.accessToken;
                 let params = {
                     fields: fields,
-                    access_token: this.accessToken,
+                    access_token: tokenForPost,
                     limit: 100
                 };
 
                 while (hasNextPage) {
                     const res = await axios.get(currentUrl, { params }).catch((e) => {
-                        logger.warn(`Failed to fetch comments for ${post.platform} post ${post.id}`);
                         return null;
                     });
                     
@@ -147,6 +166,11 @@ class FacebookService {
                             const commentTime = comment.timestamp || comment.created_time || new Date().toISOString();
                             const userName = comment.from?.name || comment.username || 'Unknown User';
                             const userId = comment.from?.id || comment.username || 'hidden';
+
+                            // Skip internal account comments (wele.intellitech)
+                            if (userName.toLowerCase().includes('wele.intellitech') || userId.toLowerCase().includes('wele.intellitech')) {
+                                continue;
+                            }
 
                             const updated = await CommentLead.findOneAndUpdate(
                                 { comment_id: comment.id },

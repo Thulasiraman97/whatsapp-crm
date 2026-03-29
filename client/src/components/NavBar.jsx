@@ -6,7 +6,7 @@ const TABS = [
     { id: 'inbox', icon: '◉', label: 'Inbox' },
     { id: 'calls', icon: '☏', label: 'Calls' },
     { id: 'templates', icon: '◧', label: 'Templates' },
-    { id: 'fb_comments', icon: '💬', label: 'IG Comments' },
+    { id: 'leads_data', icon: '👥', label: 'Leads Data' },
 ];
 
 export default function NavBar({ activePage, onNavigate, onLogout }) {

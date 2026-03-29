@@ -10,8 +10,7 @@ import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
 import CallsPage from './pages/CallsPage';
 import TemplatesPage from './pages/TemplatesPage';
-import WhatsAppLeads from './pages/WhatsAppLeads';
-import CommentsPage from './pages/CommentsPage';
+import LeadsData from './pages/LeadsData';
 import ActiveCallBar from './components/ActiveCallBar';
 import TelecmiLoginModal from './components/TelecmiLoginModal';
 import LoginPage from './pages/LoginPage';
@@ -141,7 +140,7 @@ export default function App() {
   const activePhoneRef = useRef(null);
 
   // ── SOCKET ──────────────────────────────────────────────────────────
-  const { on } = useSocket();
+  const { socket, on } = useSocket();
   useEffect(() => { activePhoneRef.current = activePhone; }, [activePhone]);
   useEffect(() => {
     const unsub1 = on('whatsapp:message', () => {
@@ -244,7 +243,7 @@ export default function App() {
       <ParticleBackground />
 
       {/* Navbar shown on dashboard and calls */}
-      {(page === 'dashboard' || page === 'calls' || page === 'templates' || page === 'whatsapp_leads' || page === 'fb_comments') && (
+      {(page === 'dashboard' || page === 'calls' || page === 'templates' || page === 'leads_data') && (
         <NavBar activePage={page} onNavigate={setPage} onLogout={handleLogout} />
       )}
 
@@ -254,10 +253,8 @@ export default function App() {
         <CallsPage showToast={showToast} onBack={() => setPage('dashboard')} onWebRtcCall={makeCall} webRtcReady={isReady} />
       ) : page === 'templates' ? (
         <TemplatesPage showToast={showToast} onBack={() => setPage('dashboard')} />
-      ) : page === 'whatsapp_leads' ? (
-        <WhatsAppLeads showToast={showToast} onBack={() => setPage('dashboard')} />
-      ) : page === 'fb_comments' ? (
-        <CommentsPage />
+      ) : page === 'leads_data' ? (
+        <LeadsData showToast={showToast} socket={socket} onBack={() => setPage('dashboard')} />
       ) : page === 'reports' ? (
         <>
           <div className={styles.inboxNav} style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 0 32px', background: 'transparent', border: 'none' }}>
@@ -279,8 +276,8 @@ export default function App() {
               <button className={styles.composeTopBtn} onClick={() => setSoundEnabled(!soundEnabled)} style={{ background: 'transparent', color: soundEnabled ? '#10b981' : '#94a3b8', border: '1px solid currentColor', fontSize: '13px' }}>
                 {soundEnabled ? '🔊 Sound: On' : '🔇 Muted'}
               </button>
-              <button className={styles.composeTopBtn} onClick={() => setPage('whatsapp_leads')} style={{ background: 'transparent', color: '#3b82f6', border: '1px solid currentColor' }}>
-                👥 WA Leads
+              <button className={styles.composeTopBtn} onClick={() => setPage('leads_data')} style={{ background: 'transparent', color: '#3b82f6', border: '1px solid currentColor' }}>
+                👥 Leads Data
               </button>
               <button className={styles.composeTopBtn} onClick={() => setPage('reports')} style={{ background: 'transparent', color: '#8b5cf6', border: '1px solid currentColor' }}>
                 📊 Reports
@@ -310,7 +307,10 @@ export default function App() {
                 lead={lead}
                 messages={messages}
                 loadingMessages={loadingMessages}
-                onRefresh={() => loadMessages(activePhone)}
+                onRefresh={() => {
+                  loadMessages(activePhone);
+                  loadConversations();
+                }}
                 showToast={showToast}
                 onWebRtcCall={makeCall}
                 webRtcReady={isReady}

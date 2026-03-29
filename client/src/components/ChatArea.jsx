@@ -277,6 +277,45 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
         } catch { showToast('❌ Network error', true); }
     }
 
+    const [isEditingName, setIsEditingName] = useState(false);
+    const [tempName, setTempName] = useState('');
+
+    useEffect(() => {
+        setIsEditingName(false);
+        setTempName(lead?.name || phone);
+    }, [lead, phone]);
+
+    async function handleNameSave() {
+        const newName = tempName.trim() || phone;
+        if (newName === (lead?.name || phone)) {
+            setIsEditingName(false);
+            return;
+        }
+        try {
+            const res = await fetch(`/api/leads/${phone}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: newName })
+            });
+            const json = await res.json();
+            if (json.success) {
+                showToast('✅ Name updated successfully');
+                onRefresh(); // Updates sidebar list
+            } else {
+                showToast('❌ Failed to update name', true);
+            }
+        } catch { showToast('❌ Network error', true); }
+        setIsEditingName(false);
+    }
+
+    function handleNameKeyDown(e) {
+        if (e.key === 'Enter') handleNameSave();
+        if (e.key === 'Escape') {
+            setTempName(lead?.name || phone);
+            setIsEditingName(false);
+        }
+    }
+
     async function handleClickToCall() {
         if (!webRtcReady) {
             showToast('⚠️ WebRTC not ready. Please check agent login.', true);
@@ -325,7 +364,43 @@ export default function ChatArea({ phone, lead, messages, loadingMessages, onRef
                         <div className={styles.onlineDot} />
                     </div>
                     <div className={styles.contactInfo}>
-                        <div className={styles.contactName}>{name}</div>
+                        <div className={styles.contactName} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            {isEditingName ? (
+                                <input 
+                                    autoFocus
+                                    type="text"
+                                    maxLength={50}
+                                    value={tempName}
+                                    onChange={(e) => setTempName(e.target.value)}
+                                    onBlur={handleNameSave}
+                                    onKeyDown={handleNameKeyDown}
+                                    style={{
+                                        background: '#ffffff',
+                                        border: '1px solid #10b981', // green border to show active
+                                        color: '#0f172a', /* Changed to dark/black text */
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        fontSize: 'inherit',
+                                        fontWeight: 'bold',
+                                        outline: 'none',
+                                        width: '200px'
+                                    }}
+                                />
+                            ) : (
+                                <>
+                                    <span 
+                                        onClick={() => setIsEditingName(true)}
+                                        style={{ cursor: 'pointer', borderBottom: '1px dashed transparent', paddingBottom: '1px' }}
+                                        title="Click to edit name"
+                                        onMouseEnter={(e) => e.target.style.borderBottomColor = 'rgba(255,255,255,0.5)'}
+                                        onMouseLeave={(e) => e.target.style.borderBottomColor = 'transparent'}
+                                    >
+                                        {name}
+                                    </span>
+                                    <svg onClick={() => setIsEditingName(true)} style={{ cursor: 'pointer', opacity: 0.6 }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                                </>
+                            )}
+                        </div>
                         <div className={styles.contactMeta}>
                             <span className={styles.metaMono}>{phone}</span>
                             <span className={styles.metaDot}>·</span>

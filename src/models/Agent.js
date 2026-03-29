@@ -20,7 +20,6 @@ const agentSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-agentSchema.index({ telecmi_user_id: 1 });
 agentSchema.index({ status: 1 });
 
 export default mongoose.model('Agent', agentSchema);

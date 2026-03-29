@@ -6,6 +6,7 @@ import cron from 'node-cron';
 import ScheduledEvent from '../models/ScheduledEvent.js';
 import Lead from '../models/Lead.js';
 import whatsappService from './whatsapp.service.js';
+import facebookService from './facebook.service.js';
 import logger from '../utils/logger.js';
 
 class SchedulerEngine {
@@ -33,6 +34,16 @@ class SchedulerEngine {
         // Daily analytics summary at 9 AM IST (3:30 AM UTC)
         this.jobs.push(
             cron.schedule('30 3 * * *', () => this.sendDailySummary())
+        );
+        
+        // AUTO-SYNC Meta Comments every 15 minutes
+        this.jobs.push(
+            cron.schedule('*/15 * * * *', () => {
+                logger.info('🔄 Auto-Syncing Meta Comments...');
+                facebookService.syncComments('all').catch(err => {
+                    logger.error('❌ Auto-Sync failed', { error: err.message });
+                });
+            })
         );
 
         logger.info('⏰ Scheduler engine started');
