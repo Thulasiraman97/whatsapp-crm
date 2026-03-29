@@ -102,187 +102,183 @@ export default function WhatsAppLeads({ showToast, onBack }) {
     };
 
     return (
-        <div style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 40px' }}>
+        <div style={{ width: '100%' }}>
 
-            {/* Single card — header + stats + table */}
-            <div className={styles.card}>
-
-                {/* Page Title Row */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#25d366' }} />
-                            <span style={{ fontWeight: '700', fontSize: '16px' }}>WhatsApp Leads</span>
-                        </div>
-                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>Real-time leads from Skillbridge Camp CTA interactions</span>
+            {/* Page Title Row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#25d366' }} />
+                        <span style={{ fontWeight: '700', fontSize: '16px' }}>WhatsApp Leads</span>
                     </div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        <button className={styles.refreshBtn} onClick={() => fetchLeads(page)}>
-                            <span className={styles.refreshIcon}>↻</span> Refresh
-                        </button>
-                        <button
-                            onClick={downloadExcel}
-                            style={{ padding: '8px 14px', borderRadius: '8px', background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer', fontWeight: '600', fontSize: '13px', whiteSpace: 'nowrap' }}
-                        >
-                            ⬇️ Download Excel
-                        </button>
-                    </div>
+                    <span style={{ fontSize: '12px', color: '#94a3b8' }}>Real-time leads from Skillbridge Camp CTA interactions</span>
                 </div>
-
-                {/* Divider */}
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
-
-                {/* Stats Row */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
-                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.2)' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Leads</div>
-                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#38bdf8' }}>{dashboard.total || 0}</div>
-                    </div>
-                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Yet to Join</div>
-                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#f59e0b' }}>{dashboard.yetToJoin || 0}</div>
-                    </div>
-                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Joined</div>
-                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#10b981' }}>{dashboard.joined || 0}</div>
-                    </div>
-                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Not Interested</div>
-                        <div style={{ fontSize: '26px', fontWeight: '700', color: '#ef4444' }}>{dashboard.notInterested || 0}</div>
-                    </div>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                    <button className={styles.refreshBtn} onClick={() => fetchLeads(page)}>
+                        <span className={styles.refreshIcon}>↻</span> Refresh
+                    </button>
+                    <button
+                        onClick={downloadExcel}
+                        style={{ padding: '8px 14px', borderRadius: '8px', background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer', fontWeight: '600', fontSize: '13px', whiteSpace: 'nowrap' }}
+                    >
+                        ⬇️ Download Excel
+                    </button>
                 </div>
-
-                {/* Divider */}
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
-
-                {/* Table */}
-                {loading ? (
-                    <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>Loading leads...</div>
-                ) : (
-                    <div className={styles.tableWrap}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Time</th>
-                                    <th>Name</th>
-                                    <th>Phone</th>
-                                    <th>Course</th>
-                                    <th>Status</th>
-                                    <th>Number Status</th>
-                                    <th>Remarks</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {leads.length === 0 ? (
-                                    <tr><td colSpan={9} className={styles.emptyRow}>No leads found yet.</td></tr>
-                                ) : (
-                                    leads.map((l, i) => {
-                                        const isEdit = editingId === l._id;
-                                        const dateObj = new Date(l.date);
-                                        return (
-                                            <tr key={l._id} className={styles.tableRow} style={{ animationDelay: `${i * 0.04}s` }}>
-                                                {/* Date & Time aren't editable */}
-                                                <td className={styles.mono} style={{ fontSize: '12px' }}>
-                                                    {dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                                                </td>
-                                                <td className={styles.mono} style={{ fontSize: '12px' }}>
-                                                    {dateObj.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
-                                                </td>
-
-                                                <td>
-                                                    {isEdit ? (
-                                                        <input type="text" value={editData.name} onChange={e => setEditData({ ...editData, name: e.target.value })} style={inputStyle} />
-                                                    ) : (
-                                                        <strong>{l.name}</strong>
-                                                    )}
-                                                </td>
-                                                
-                                                <td className={styles.mono} style={{ fontSize: '13px' }}>
-                                                    {isEdit ? (
-                                                        <input type="text" value={editData.phone_number} onChange={e => setEditData({ ...editData, phone_number: e.target.value })} style={inputStyle} />
-                                                    ) : (
-                                                        l.phone_number
-                                                    )}
-                                                </td>
-
-                                                <td>
-                                                    {isEdit ? (
-                                                        <select value={editData.course} onChange={e => setEditData({ ...editData, course: e.target.value })} style={inputStyle}>
-                                                            {COURSES.map(c => <option key={c} value={c} style={{ background: '#1e293b', color: '#f8fafc' }}>{c}</option>)}
-                                                        </select>
-                                                    ) : (
-                                                        <span style={{ fontSize: '12px', background: 'rgba(59,130,246,0.1)', color: '#60a5fa', padding: '4px 8px', borderRadius: '4px' }}>
-                                                            {l.course}
-                                                        </span>
-                                                    )}
-                                                </td>
-
-                                                <td>
-                                                    {isEdit ? (
-                                                        <select value={editData.status} onChange={e => setEditData({ ...editData, status: e.target.value })} style={inputStyle}>
-                                                            {STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
-                                                        </select>
-                                                    ) : (
-                                                        <span style={{ 
-                                                            fontSize: '12px', padding: '4px 8px', borderRadius: '4px', fontWeight: 600,
-                                                            background: l.status === 'Joined' ? 'rgba(16,185,129,0.1)' : l.status === 'Not Interested' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
-                                                            color: l.status === 'Joined' ? '#10b981' : l.status === 'Not Interested' ? '#ef4444' : '#f59e0b'
-                                                        }}>
-                                                            {l.status}
-                                                        </span>
-                                                    )}
-                                                </td>
-
-                                                <td>
-                                                    {isEdit ? (
-                                                        <select value={editData.number_status} onChange={e => setEditData({ ...editData, number_status: e.target.value })} style={inputStyle}>
-                                                            {NUMBER_STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
-                                                        </select>
-                                                    ) : (
-                                                        <span style={{ 
-                                                            fontSize: '12px', fontWeight: '600',
-                                                            padding: '3px 8px', borderRadius: '4px',
-                                                            background: l.number_status === 'Duplicate' ? 'rgba(148,163,184,0.15)' : 'rgba(16,185,129,0.1)',
-                                                            color: l.number_status === 'Duplicate' ? '#334155' : '#065f46'
-                                                        }}>
-                                                            {l.number_status}
-                                                        </span>
-                                                    )}
-                                                </td>
-
-                                                <td>
-                                                    {isEdit ? (
-                                                        <input type="text" value={editData.remarks || ''} onChange={e => setEditData({ ...editData, remarks: e.target.value })} style={inputStyle} placeholder="Add specific remarks" />
-                                                    ) : (
-                                                        <span style={{ fontSize: '12px', color: '#94a3b8', maxWidth: '150px', display: 'inline-block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                            {l.remarks || '-'}
-                                                        </span>
-                                                    )}
-                                                </td>
-
-                                                <td>
-                                                    {isEdit ? (
-                                                        <div style={{ display: 'flex', gap: '6px' }}>
-                                                            <button onClick={() => handleSaveEdit(l._id)} style={{ ...btnStyle, background: '#10b981', color: '#fff' }}>Save</button>
-                                                            <button onClick={handleCancelEdit} style={{ ...btnStyle, background: 'transparent', border: '1px solid #475569', color: '#94a3b8' }}>X</button>
-                                                        </div>
-                                                    ) : (
-                                                        <button onClick={() => handleEditClick(l)} style={{ ...btnStyle, background: 'rgba(59,130,246,0.1)', color: '#3b82f6' }}>
-                                                            Edit
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
             </div>
+
+            {/* Divider */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+
+            {/* Stats Row */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
+                <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.2)' }}>
+                    <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Leads</div>
+                    <div style={{ fontSize: '26px', fontWeight: '700', color: '#38bdf8' }}>{dashboard.total || 0}</div>
+                </div>
+                <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
+                    <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Yet to Join</div>
+                    <div style={{ fontSize: '26px', fontWeight: '700', color: '#f59e0b' }}>{dashboard.yetToJoin || 0}</div>
+                </div>
+                <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}>
+                    <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Joined</div>
+                    <div style={{ fontSize: '26px', fontWeight: '700', color: '#10b981' }}>{dashboard.joined || 0}</div>
+                </div>
+                <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                    <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Not Interested</div>
+                    <div style={{ fontSize: '26px', fontWeight: '700', color: '#ef4444' }}>{dashboard.notInterested || 0}</div>
+                </div>
+            </div>
+
+            {/* Divider */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+
+            {/* Table */}
+            {loading ? (
+                <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>Loading leads...</div>
+            ) : (
+                <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Name</th>
+                                <th>Phone</th>
+                                <th>Course</th>
+                                <th>Status</th>
+                                <th>Number Status</th>
+                                <th>Remarks</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {leads.length === 0 ? (
+                                <tr><td colSpan={9} className={styles.emptyRow}>No leads found yet.</td></tr>
+                            ) : (
+                                leads.map((l, i) => {
+                                    const isEdit = editingId === l._id;
+                                    const dateObj = new Date(l.date);
+                                    return (
+                                        <tr key={l._id} className={styles.tableRow} style={{ animationDelay: `${i * 0.04}s` }}>
+                                            {/* Date & Time aren't editable */}
+                                            <td className={styles.mono} style={{ fontSize: '12px' }}>
+                                                {dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                                            </td>
+                                            <td className={styles.mono} style={{ fontSize: '12px' }}>
+                                                {dateObj.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
+                                            </td>
+
+                                            <td>
+                                                {isEdit ? (
+                                                    <input type="text" value={editData.name} onChange={e => setEditData({ ...editData, name: e.target.value })} style={inputStyle} />
+                                                ) : (
+                                                    <strong>{l.name}</strong>
+                                                )}
+                                            </td>
+                                            
+                                            <td className={styles.mono} style={{ fontSize: '13px' }}>
+                                                {isEdit ? (
+                                                    <input type="text" value={editData.phone_number} onChange={e => setEditData({ ...editData, phone_number: e.target.value })} style={inputStyle} />
+                                                ) : (
+                                                    l.phone_number
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {isEdit ? (
+                                                    <select value={editData.course} onChange={e => setEditData({ ...editData, course: e.target.value })} style={inputStyle}>
+                                                        {COURSES.map(c => <option key={c} value={c} style={{ background: '#1e293b', color: '#f8fafc' }}>{c}</option>)}
+                                                    </select>
+                                                ) : (
+                                                    <span style={{ fontSize: '12px', background: 'rgba(59,130,246,0.1)', color: '#60a5fa', padding: '4px 8px', borderRadius: '4px' }}>
+                                                        {l.course}
+                                                    </span>
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {isEdit ? (
+                                                    <select value={editData.status} onChange={e => setEditData({ ...editData, status: e.target.value })} style={inputStyle}>
+                                                        {STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
+                                                    </select>
+                                                ) : (
+                                                    <span style={{ 
+                                                        fontSize: '12px', padding: '4px 8px', borderRadius: '4px', fontWeight: 600,
+                                                        background: l.status === 'Joined' ? 'rgba(16,185,129,0.1)' : l.status === 'Not Interested' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
+                                                        color: l.status === 'Joined' ? '#10b981' : l.status === 'Not Interested' ? '#ef4444' : '#f59e0b'
+                                                    }}>
+                                                        {l.status}
+                                                    </span>
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {isEdit ? (
+                                                    <select value={editData.number_status} onChange={e => setEditData({ ...editData, number_status: e.target.value })} style={inputStyle}>
+                                                        {NUMBER_STATUSES.map(s => <option key={s} value={s} style={{ background: '#1e293b', color: '#f8fafc' }}>{s}</option>)}
+                                                    </select>
+                                                ) : (
+                                                    <span style={{ 
+                                                        fontSize: '12px', fontWeight: '600',
+                                                        padding: '3px 8px', borderRadius: '4px',
+                                                        background: l.number_status === 'Duplicate' ? 'rgba(148,163,184,0.15)' : 'rgba(16,185,129,0.1)',
+                                                        color: l.number_status === 'Duplicate' ? '#334155' : '#065f46'
+                                                    }}>
+                                                        {l.number_status}
+                                                    </span>
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {isEdit ? (
+                                                    <input type="text" value={editData.remarks || ''} onChange={e => setEditData({ ...editData, remarks: e.target.value })} style={inputStyle} placeholder="Add specific remarks" />
+                                                ) : (
+                                                    <span style={{ fontSize: '12px', color: '#94a3b8', maxWidth: '150px', display: 'inline-block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {l.remarks || '-'}
+                                                    </span>
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {isEdit ? (
+                                                    <div style={{ display: 'flex', gap: '6px' }}>
+                                                        <button onClick={() => handleSaveEdit(l._id)} style={{ ...btnStyle, background: '#10b981', color: '#fff' }}>Save</button>
+                                                        <button onClick={handleCancelEdit} style={{ ...btnStyle, background: 'transparent', border: '1px solid #475569', color: '#94a3b8' }}>X</button>
+                                                    </div>
+                                                ) : (
+                                                    <button onClick={() => handleEditClick(l)} style={{ ...btnStyle, background: 'rgba(59,130,246,0.1)', color: '#3b82f6' }}>
+                                                        Edit
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
 
             {/* Pagination */}
             {totalPages > 1 && (

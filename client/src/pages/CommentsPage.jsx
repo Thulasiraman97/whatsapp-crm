@@ -94,117 +94,113 @@ export default function CommentsPage({ socket }) {
     };
 
     return (
-        <div style={{ maxWidth: '1500px', margin: '0 auto', padding: '16px 32px 40px' }}>
+        <div style={{ width: '100%' }}>
 
-            {/* Single card containing header + table */}
-            <div className={styles.card}>
-
-                {/* Header inside the card */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#e1306c' }} />
-                            <span style={{ fontWeight: '700', fontSize: '16px' }}>IG / FB Comments</span>
-                        </div>
-                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>Comments from your Facebook/Instagram posts</span>
+            {/* Header inside the card */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#e1306c' }} />
+                        <span style={{ fontWeight: '700', fontSize: '16px' }}>IG / FB Comments</span>
                     </div>
-
-                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <select
-                            value={selectedPost}
-                            onChange={handlePostChange}
-                            style={{
-                                padding: '8px 14px', 
-                                borderRadius: '8px',
-                                border: '1px solid #1e293b',
-                                fontSize: '13.5px', 
-                                fontWeight: '500',
-                                color: '#0f172a',
-                                background: '#f8fafc',
-                                cursor: 'pointer', 
-                                minWidth: '220px', 
-                                maxWidth: '340px',
-                                outline: 'none',
-                                boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-                            }}
-                        >
-                            <option value="all" style={{ background: '#fff', color: '#0f172a' }}>All Posts</option>
-                            {posts.map(p => (
-                                <option key={p.id} value={p.id} style={{ background: '#fff', color: '#0f172a' }}>
-                                    {p.message ? (p.message.substring(0, 45) + (p.message.length > 45 ? '...' : '')) : p.id}
-                                </option>
-                            ))}
-                        </select>
-
-                        <button
-                            onClick={handleSync}
-                            disabled={syncing}
-                            className={styles.refreshBtn}
-                        >
-                            <span className={styles.refreshIcon}>↻</span>
-                            {syncing ? ' Syncing...' : ' Sync'}
-                        </button>
-
-                        <button
-                            onClick={handleDownload}
-                            style={{
-                                padding: '8px 14px', borderRadius: '8px',
-                                background: 'rgba(16,185,129,0.15)', color: '#10b981',
-                                border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer',
-                                fontWeight: '600', fontSize: '13px', whiteSpace: 'nowrap'
-                            }}
-                        >
-                            ⬇️ Download Excel
-                        </button>
-                    </div>
+                    <span style={{ fontSize: '12px', color: '#94a3b8' }}>Comments from your Facebook/Instagram posts</span>
                 </div>
 
-                {/* Divider */}
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <select
+                        value={selectedPost}
+                        onChange={handlePostChange}
+                        style={{
+                            padding: '8px 14px', 
+                            borderRadius: '8px',
+                            border: '1px solid #1e293b',
+                            fontSize: '13.5px', 
+                            fontWeight: '500',
+                            color: '#0f172a',
+                            background: '#f8fafc',
+                            cursor: 'pointer', 
+                            minWidth: '220px', 
+                            maxWidth: '340px',
+                            outline: 'none',
+                            boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                        }}
+                    >
+                        <option value="all" style={{ background: '#fff', color: '#0f172a' }}>All Posts</option>
+                        {posts.map(p => (
+                            <option key={p.id} value={p.id} style={{ background: '#fff', color: '#0f172a' }}>
+                                {p.message ? (p.message.substring(0, 45) + (p.message.length > 45 ? '...' : '')) : p.id}
+                            </option>
+                        ))}
+                    </select>
 
-                {error && (
-                    <div style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px', border: '1px solid rgba(239,68,68,0.3)' }}>
-                        {error}
-                    </div>
-                )}
+                    <button
+                        onClick={handleSync}
+                        disabled={syncing}
+                        className={styles.refreshBtn}
+                    >
+                        <span className={styles.refreshIcon}>↻</span>
+                        {syncing ? ' Syncing...' : ' Sync'}
+                    </button>
 
-                {/* Table content */}
-                {loading ? (
-                    <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>
-                        Loading comments...
-                    </div>
-                ) : comments.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-                        No comments found. Click <strong>Sync</strong> to fetch from Meta.
-                    </div>
-                ) : (
-                    <div className={styles.tableWrap}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Time (IST)</th>
-                                    <th>User Name</th>
-                                    <th>Comment</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {comments.map((c, i) => {
-                                    const dt = formatDateTime(c.created_time);
-                                    return (
-                                        <tr key={c._id} className={styles.tableRow} style={{ animationDelay: `${i * 0.03}s` }}>
-                                            <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.date}</td>
-                                            <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.time}</td>
-                                            <td><strong>{c.user_name}</strong></td>
-                                            <td style={{ maxWidth: '600px', lineHeight: '1.5' }}>{c.message}</td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                    <button
+                        onClick={handleDownload}
+                        style={{
+                            padding: '8px 14px', borderRadius: '8px',
+                            background: 'rgba(16,185,129,0.15)', color: '#10b981',
+                            border: '1px solid rgba(16,185,129,0.3)', cursor: 'pointer',
+                            fontWeight: '600', fontSize: '13px', whiteSpace: 'nowrap'
+                        }}
+                    >
+                        ⬇️ Download Excel
+                    </button>
+                </div>
             </div>
+
+            {/* Divider */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: '16px' }} />
+
+            {error && (
+                <div style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px', border: '1px solid rgba(239,68,68,0.3)' }}>
+                    {error}
+                </div>
+            )}
+
+            {/* Table content */}
+            {loading ? (
+                <div style={{ textAlign: 'center', padding: '40px', color: '#3b82f6' }}>
+                    Loading comments...
+                </div>
+            ) : comments.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
+                    No comments found. Click <strong>Sync</strong> to fetch from Meta.
+                </div>
+            ) : (
+                <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Time (IST)</th>
+                                <th>User Name</th>
+                                <th>Comment</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {comments.map((c, i) => {
+                                const dt = formatDateTime(c.created_time);
+                                return (
+                                    <tr key={c._id} className={styles.tableRow} style={{ animationDelay: `${i * 0.03}s` }}>
+                                        <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.date}</td>
+                                        <td className={styles.mono} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{dt.time}</td>
+                                        <td><strong>{c.user_name}</strong></td>
+                                        <td style={{ maxWidth: '600px', lineHeight: '1.5' }}>{c.message}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
         </div>
     );
 }

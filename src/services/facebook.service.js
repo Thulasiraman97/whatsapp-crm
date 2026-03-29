@@ -7,9 +7,25 @@ class FacebookService {
     constructor() {
         this.pageId = config.facebook.pageId;
         this.accessToken = config.facebook.accessToken;         // FB Page Token
-        this.igAccessToken = config.facebook.instagramAccessToken || config.facebook.accessToken; // IG Token
         this.version = 'v24.0';
         this.baseUrl = `https://graph.facebook.com/${this.version}`;
+        this.igAccountId = null;
+    }
+
+    async getIgAccountId() {
+        if (this.igAccountId) return this.igAccountId;
+        try {
+            const res = await axios.get(`${this.baseUrl}/me`, {
+                params: { fields: 'instagram_business_account', access_token: this.accessToken }
+            });
+            if (res.data?.instagram_business_account?.id) {
+                this.igAccountId = res.data.instagram_business_account.id;
+                return this.igAccountId;
+            }
+        } catch (err) {
+            logger.error('Failed to resolve IG Business Account ID', err.message);
+        }
+        return null;
     }
 
     async getPosts() {
@@ -66,19 +82,24 @@ class FacebookService {
             logger.error('Failed to fetch FB Posts', err.message);
         }
 
-        // 2. Fetch Instagram Posts (using IG access token)
+        // 2. Fetch Instagram Posts (using FB Page Token & connected IG Account)
         try {
-            const igRes = await axios.get(`${this.baseUrl}/me/media`, {
-                params: { fields: 'id,caption,timestamp', access_token: this.igAccessToken, limit: 100 }
-            });
-            if (igRes.data.data) {
-                const igPosts = igRes.data.data.map(p => ({
-                    id: p.id,
-                    message: p.caption || '[IG Image/Reel]',
-                    created_time: p.timestamp,
-                    platform: 'instagram'
-                }));
-                allPosts = [...allPosts, ...igPosts];
+            const igId = await this.getIgAccountId();
+            if (igId) {
+                const igRes = await axios.get(`${this.baseUrl}/${igId}/media`, {
+                    params: { fields: 'id,caption,timestamp', access_token: this.accessToken, limit: 100 }
+                });
+                if (igRes.data?.data) {
+                    const igPosts = igRes.data.data.map(p => ({
+                        id: p.id,
+                        message: p.caption || '[IG Image/Reel]',
+                        created_time: p.timestamp,
+                        platform: 'instagram'
+                    }));
+                    allPosts = [...allPosts, ...igPosts];
+                }
+            } else {
+                logger.warn('No Instagram Business Account connected to this Facebook Page');
             }
         } catch (err) {
             logger.error('Failed to fetch IG Posts', err.message);
@@ -127,7 +148,7 @@ class FacebookService {
                     : 'id,from{id,name},message,created_time,comments{id,from{id,name},message,created_time}';
 
                 // Use correct token per platform
-                const tokenForPost = post.platform === 'instagram' ? this.igAccessToken : this.accessToken;
+                const tokenForPost = this.accessToken;
                 let params = {
                     fields: fields,
                     access_token: tokenForPost,
