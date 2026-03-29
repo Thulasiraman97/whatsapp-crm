@@ -82,11 +82,6 @@ const config = {
     accessToken: process.env.FB_PAGE_ACCESS_TOKEN,
     instagramAccessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
   },
-
-  // Zoho Cliq
-  zohoCliq: {
-    webhookUrl: process.env.ZOHO_CLIQ_WEBHOOK_URL || '',
-  },
 };
 
 export default config;

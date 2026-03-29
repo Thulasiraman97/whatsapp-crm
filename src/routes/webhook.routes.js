@@ -73,7 +73,7 @@ router.post('/webhook', async (req, res) => {
                             if (io) io.emit('comment_received', { post_id: postId });
 
                             // Send Notification to Zoho Cliq
-                            if (config.zohoCliq?.webhookUrl && body.object === 'instagram') {
+                            if (body.object === 'instagram') {
                                 try {
                                     const now = new Date();
                                     const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -81,7 +81,10 @@ router.post('/webhook', async (req, res) => {
 
                                     const cliqMsg = `*Instagram*\n*user name:* ${userName}\n*user ID:* ${userId}\n*Date:* ${istDate}\n*Time:* ${istTime}\n*comment:* ${message}`;
                                     
-                                    await axios.post(config.zohoCliq.webhookUrl, {
+                                    const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
+                                    const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
+
+                                    await axios.post(ZOHO_URL, {
                                         text: cliqMsg
                                     });
                                     logger.info('📱 Zoho Cliq notification sent for Instagram comment');
