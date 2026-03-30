@@ -55,6 +55,11 @@ router.post('/webhook', async (req, res) => {
                         let postId = value.id?.split('_')[0] || value.post_id || value.media?.id;
 
                         if (commentId && message) {
+                            // Skip internal account comments (wele.intellitech)
+                            if (userName.toLowerCase().includes('wele.intellitech') || userId.includes('17841477964597576') || userId.toLowerCase().includes('wele.intellitech')) {
+                                continue;
+                            }
+
                             logger.info(`✨ Real-time Comment Detected`, { platform: body.object, userName, message: message.substring(0, 50) });
                             
                             await CommentLead.findOneAndUpdate(
