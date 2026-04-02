@@ -147,6 +147,46 @@ class ConversationOrchestrator {
             conversation.last_message_at = new Date();
             await conversation.save();
 
+            // Capture as Warm Lead on first message (if not already tracked)
+            if (!interactiveId) {
+                try {
+                    const existingWaLead = await WhatsAppLead.findOne({ phone_number: phoneNumber });
+                    if (!existingWaLead) {
+                        await WhatsAppLead.create({
+                            name: lead?.name || 'Learner',
+                            phone_number: phoneNumber,
+                            course: '',
+                            lead_type: 'warm',
+                            status: 'Yet to Join',
+                            number_status: 'New',
+                            date: new Date(),
+                        });
+                        logger.info('🌡️ Warm lead captured', { phone: phoneNumber });
+
+                        // Notify Zoho Cliq for new warm lead
+                        try {
+                            const now = new Date();
+                            const dateStr = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' });
+                            const timeStr = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
+
+                            const cliqMessage = `🔔 New Warm Lead Alert!\n\nPhone Number: +${phoneNumber}\nDate: ${dateStr}\nTime: ${timeStr} (IST)\n\nSomeone enquiry about our course, kindly check with him.`;
+
+                            const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
+                            const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
+
+                            await axios.post(
+                                ZOHO_URL,
+                                { text: cliqMessage },
+                                { headers: { 'Content-Type': 'application/json' }, timeout: 10000 }
+                            );
+                            logger.info('✅ Zoho Cliq warm lead notification sent', { phone: phoneNumber });
+                        } catch (e) {
+                            logger.error('❌ Zoho Cliq warm lead notification failed', { error: e.message });
+                        }
+                    }
+                } catch (e) { /* skip */ }
+            }
+
             // Handle interactive CTA buttons (course interest clicks)
             if (interactiveId) {
                 const handled = await this._handleInteractiveId(phoneNumber, lead, conversation, interactiveId, messageText);
@@ -291,17 +331,17 @@ class ConversationOrchestrator {
                 rows: [
                     {
                         id: 'course_1',
-                        title: '📚 Applied AI',
+                        title: '📚 Applied AI for Academic & Professional Excellence',
                         description: 'AI workspace, research tools & career portfolio — ₹3,999',
                     },
                     {
                         id: 'course_2',
-                        title: '🚀 Full Stack Dev (Vibe Coding)',
+                        title: '🚀 Full Stack Development with AI (Vibe Coding)',
                         description: 'Portfolio website, web apps & live deployment — ₹3,999',
                     },
                     {
                         id: 'course_3',
-                        title: '🤖 AI Agent Automation',
+                        title: '🤖 AI Agent Workflow Automation',
                         description: 'Build AI agents & automation workflows — ₹3,999',
                     },
                 ],
@@ -442,20 +482,29 @@ If you have any questions, feel free to reply here 😊`;
             });
         } catch (e) { /* skip */ }
 
-        // Create or detect Duplicate for WhatsApp Leads Dashboard
+        // Create or update WhatsApp Lead (prevent duplicates, no auto-upgrade)
         let isNewLead = true;
         try {
             const existingLead = await WhatsAppLead.findOne({ phone_number: phoneNumber });
             isNewLead = !existingLead;
-            await WhatsAppLead.create({
-                name: lead?.name || 'Learner',
-                phone_number: phoneNumber,
-                course: course.name,
-                status: 'Yet to Join',
-                number_status: isNewLead ? 'New' : 'Duplicate',
-                date: new Date()
-            });
-            logger.info('👤 WhatsApp Lead successfully tracked', { phone: phoneNumber, course: course.name });
+            await WhatsAppLead.findOneAndUpdate(
+                { phone_number: phoneNumber },
+                {
+                    $set: {
+                        name: lead?.name || 'Learner',
+                        course: course.name,
+                        number_status: isNewLead ? 'New' : existingLead?.number_status || 'New',
+                        date: existingLead?.date || new Date(),
+                    },
+                    $setOnInsert: {
+                        phone_number: phoneNumber,
+                        status: 'Yet to Join',
+                        lead_type: 'warm', // New leads start as warm
+                    },
+                },
+                { upsert: true, new: true, setDefaultsOnInsert: true }
+            );
+            logger.info('👤 WhatsApp Lead tracked', { phone: phoneNumber, course: course.name, wasUpgrade: !isNewLead });
         } catch (e) {
             logger.error('❌ Failed to track WhatsApp Lead', { error: e.message });
         }

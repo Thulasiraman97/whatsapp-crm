@@ -787,16 +787,28 @@ router.get('/whatsapp-leads', async (req, res) => {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 30;
         const skip = (page - 1) * limit;
+        const leadType = req.query.lead_type || null;
 
-        const total = await WhatsAppLead.countDocuments();
-        const leads = await WhatsAppLead.find()
+        const filter = {};
+        if (leadType) {
+            if (leadType === 'hot') {
+                // Include legacy records without lead_type as hot
+                filter.$or = [{ lead_type: 'hot' }, { lead_type: { $exists: false } }];
+            } else {
+                filter.lead_type = leadType;
+            }
+        }
+
+        const total = await WhatsAppLead.countDocuments(filter);
+        const leads = await WhatsAppLead.find(filter)
             .sort({ date: -1 })
             .skip(skip)
             .limit(limit);
 
-        const yetToJoin = await WhatsAppLead.countDocuments({ status: 'Yet to Join' });
-        const joined = await WhatsAppLead.countDocuments({ status: 'Joined' });
-        const notInterested = await WhatsAppLead.countDocuments({ status: 'Not Interested' });
+        const baseFilter = filter.$or ? filter : filter;
+        const yetToJoin = await WhatsAppLead.countDocuments({ ...baseFilter, status: 'Yet to Join' });
+        const joined = await WhatsAppLead.countDocuments({ ...baseFilter, status: 'Joined' });
+        const notInterested = await WhatsAppLead.countDocuments({ ...baseFilter, status: 'Not Interested' });
         
         res.json({
             success: true,
@@ -864,13 +876,27 @@ router.get('/whatsapp-leads/export', async (req, res) => {
 
 router.put('/whatsapp-leads/:id', async (req, res) => {
     try {
+        const updateData = { ...req.body };
+        // Prevent lead_type from being changed by frontend
+        delete updateData.lead_type;
+
         const lead = await WhatsAppLead.findByIdAndUpdate(
             req.params.id,
-            { $set: req.body },
+            { $set: updateData },
             { new: true, runValidators: true }
         );
         if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
         res.json({ success: true, data: lead });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.delete('/whatsapp-leads/:id', async (req, res) => {
+    try {
+        const lead = await WhatsAppLead.findByIdAndDelete(req.params.id);
+        if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
+        res.json({ success: true, message: 'Lead deleted' });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
