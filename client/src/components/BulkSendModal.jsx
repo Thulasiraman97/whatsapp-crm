@@ -37,9 +37,7 @@ export default function BulkSendModal({ onClose, showToast }) {
     const getRequiredHeaders = () => {
         const t = templates.find(t => t.name === selectedTemplate);
         if (!t) return [];
-        const headers = ['phone_number', ...t.variables];
-        if (t.headerFormat === 'IMAGE') headers.push('image_url');
-        return headers;
+        return ['phone_number', ...t.variables];
     };
 
     const downloadSampleCsv = () => {
@@ -48,7 +46,6 @@ export default function BulkSendModal({ onClose, showToast }) {
 
         const csvContent = headers.join(',') + '\n' + headers.map(h => {
             if (h === 'phone_number') return '919876543210';
-            if (h === 'image_url') return 'https://yoursite.com/banner.jpg';
             if (h === 'name') return 'John Doe';
             return 'sample_value';
         }).join(',');
@@ -72,6 +69,13 @@ export default function BulkSendModal({ onClose, showToast }) {
         if (!file) {
             showToast?.('Please select a CSV file', true);
             return;
+        }
+
+        if (selectedTemplateInfo?.headerFormat && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo.headerFormat)) {
+            if (!headerMediaFile) {
+                showToast?.(`Please upload the ${selectedTemplateInfo.headerFormat.toLowerCase()} file`, true);
+                return;
+            }
         }
 
         setSending(true);
@@ -190,11 +194,6 @@ export default function BulkSendModal({ onClose, showToast }) {
                             <div className={styles.codeBlock}>
                                 {getRequiredHeaders().join(', ')}
                             </div>
-                            {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo?.headerFormat) && (
-                                <p className={styles.infoText} style={{ marginTop: '10px', color: '#f59e0b' }}>
-                                    🖼️ <strong>Note:</strong> You can upload a media file below to use for all contacts, OR provide a public URL in the CSV column (if applicable).
-                                </p>
-                            )}
                             <button className={styles.downloadBtn} onClick={downloadSampleCsv}>
                                 📥 Download Sample CSV
                             </button>
@@ -228,7 +227,7 @@ export default function BulkSendModal({ onClose, showToast }) {
 
                     {selectedTemplate && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo?.headerFormat) && (
                         <div className={styles.field} style={{ marginTop: '8px' }}>
-                            <label className={styles.label}>3. Upload Header Media (Optional)</label>
+                            <label className={styles.label}>3. Upload Header Media</label>
                             <input
                                 type="file"
                                 ref={headerMediaInputRef}

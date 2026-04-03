@@ -11,7 +11,6 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
     const [templates, setTemplates] = useState([]);
     const [selectedTemplate, setSelectedTemplate] = useState('');
     const [variableValues, setVariableValues] = useState({});
-    const [headerImageUrl, setHeaderImageUrl] = useState('');
     const [headerMediaFile, setHeaderMediaFile] = useState(null);
     const headerMediaInputRef = useRef(null);
 
@@ -23,11 +22,9 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
             .catch(() => { });
     }, []);
 
-    // When template changes, reset variable values
     const handleTemplateChange = (e) => {
         const name = e.target.value;
         setSelectedTemplate(name);
-        setHeaderImageUrl('');
         setHeaderMediaFile(null);
         const tpl = templates.find(t => t.name === name);
         if (tpl) {
@@ -65,8 +62,8 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
 
                 // Validate media if template has media header
                 if (selectedTemplateInfo?.headerFormat && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo.headerFormat)) {
-                    if (!headerImageUrl.trim() && !headerMediaFile) {
-                        showToast(`❌ Please provide the header ${selectedTemplateInfo.headerFormat.toLowerCase()}`, true);
+                    if (!headerMediaFile) {
+                        showToast(`❌ Please provide the header ${selectedTemplateInfo.headerFormat.toLowerCase()} file`, true);
                         setSending(false);
                         return;
                     }
@@ -100,11 +97,6 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                         components.push({
                             type: 'header',
                             parameters: [{ type: mediaType, [mediaType]: { id: mediaId } }]
-                        });
-                    } else if (headerImageUrl.trim()) {
-                        components.push({
-                            type: 'header',
-                            parameters: [{ type: mediaType, [mediaType]: { link: headerImageUrl.trim() } }]
                         });
                     }
                 }
@@ -225,18 +217,7 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                             <div className={styles.variablesBlock} style={{ marginTop: '14px' }}>
                                 <div className={styles.variablesTitle}>📎 Header {selectedTemplateInfo.headerFormat}</div>
                                 <div className={styles.variableRow}>
-                                    <label className={styles.variableLabel}>Option 1: Public URL</label>
-                                    <input
-                                        className={styles.input}
-                                        type="url"
-                                        placeholder={`https://yoursite.com/file.${selectedTemplateInfo.headerFormat === 'IMAGE' ? 'jpg' : selectedTemplateInfo.headerFormat === 'VIDEO' ? 'mp4' : 'pdf'}`}
-                                        value={headerImageUrl}
-                                        onChange={e => {setHeaderImageUrl(e.target.value); setHeaderMediaFile(null);}}
-                                    />
-                                </div>
-                                <div style={{ textAlign: 'center', margin: '8px 0', color: 'var(--text-muted, #888)' }}>— OR —</div>
-                                <div className={styles.variableRow}>
-                                    <label className={styles.variableLabel}>Option 2: Upload File</label>
+                                    <label className={styles.variableLabel}>Upload File</label>
                                     <input
                                         type="file"
                                         ref={headerMediaInputRef}
@@ -245,7 +226,6 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                                         onChange={e => {
                                             if (e.target.files && e.target.files[0]) {
                                                 setHeaderMediaFile(e.target.files[0]);
-                                                setHeaderImageUrl('');
                                             }
                                         }}
                                     />

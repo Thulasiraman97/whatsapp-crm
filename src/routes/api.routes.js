@@ -259,14 +259,6 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                         type: 'header',
                         parameters: [{ type: mediaType, [mediaType]: { id: media_id } }]
                     });
-                } else if (templateInfo.headerFormat === 'IMAGE') {
-                    const imageUrl = String(row['image_url'] || '').trim();
-                    if (imageUrl) {
-                        components.push({
-                            type: 'header',
-                            parameters: [{ type: 'image', image: { link: imageUrl } }]
-                        });
-                    }
                 }
             }
 
