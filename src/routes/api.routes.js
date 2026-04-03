@@ -208,7 +208,7 @@ router.post('/campaigns', async (req, res) => {
 // ⚠️ MUST be before /campaigns/:id routes or Express reads 'bulk-upload' as :id
 router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) => {
     try {
-        const { template_name } = req.body;
+        const { template_name, media_id } = req.body;
         const file = req.file;
 
         if (!file || !template_name) return res.status(400).json({ success: false, error: 'CSV file and template_name are required' });
@@ -249,16 +249,24 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
             const phone = String(row['phone_number']).trim();
             const name = String(row['name'] || row['User name'] || row['username'] || 'Unknown');
 
-            // Build components array — header (if image template) then body
+            // Build components array — header (if image/video/document template) then body
             const components = [];
 
-            if (templateInfo.headerFormat === 'IMAGE') {
-                const imageUrl = String(row['image_url'] || '').trim();
-                if (imageUrl) {
+            if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(templateInfo.headerFormat)) {
+                if (media_id) {
+                    const mediaType = templateInfo.headerFormat.toLowerCase();
                     components.push({
                         type: 'header',
-                        parameters: [{ type: 'image', image: { link: imageUrl } }]
+                        parameters: [{ type: mediaType, [mediaType]: { id: media_id } }]
                     });
+                } else if (templateInfo.headerFormat === 'IMAGE') {
+                    const imageUrl = String(row['image_url'] || '').trim();
+                    if (imageUrl) {
+                        components.push({
+                            type: 'header',
+                            parameters: [{ type: 'image', image: { link: imageUrl } }]
+                        });
+                    }
                 }
             }
 
@@ -548,12 +556,12 @@ router.post('/send-message', async (req, res) => {
                     const headerComponent = components.find(c => c.type === 'header');
                     if (headerComponent && headerComponent.parameters && headerComponent.parameters.length > 0) {
                         const hParam = headerComponent.parameters[0];
-                        if (hParam.type === 'image' && hParam.image?.link) {
-                            metadata.template_header_url = hParam.image.link;
-                        } else if (hParam.type === 'video' && hParam.video?.link) {
-                            metadata.template_header_url = hParam.video.link;
-                        } else if (hParam.type === 'document' && hParam.document?.link) {
-                            metadata.template_header_url = hParam.document.link;
+                        if (hParam.type === 'image' && (hParam.image?.link || hParam.image?.id)) {
+                            metadata.template_header_url = hParam.image.link || `[media_id: ${hParam.image.id}]`;
+                        } else if (hParam.type === 'video' && (hParam.video?.link || hParam.video?.id)) {
+                            metadata.template_header_url = hParam.video.link || `[media_id: ${hParam.video.id}]`;
+                        } else if (hParam.type === 'document' && (hParam.document?.link || hParam.document?.id)) {
+                            metadata.template_header_url = hParam.document.link || `[media_id: ${hParam.document.id}]`;
                         }
                     }
                 }

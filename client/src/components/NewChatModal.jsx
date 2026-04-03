@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import styles from './NewChatModal.module.css';
 
 export default function NewChatModal({ onClose, onSuccess, showToast }) {
@@ -12,6 +12,8 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
     const [selectedTemplate, setSelectedTemplate] = useState('');
     const [variableValues, setVariableValues] = useState({});
     const [headerImageUrl, setHeaderImageUrl] = useState('');
+    const [headerMediaFile, setHeaderMediaFile] = useState(null);
+    const headerMediaInputRef = useRef(null);
 
     // Fetch templates (always fresh — no cached data)
     useEffect(() => {
@@ -26,6 +28,7 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
         const name = e.target.value;
         setSelectedTemplate(name);
         setHeaderImageUrl('');
+        setHeaderMediaFile(null);
         const tpl = templates.find(t => t.name === name);
         if (tpl) {
             const initial = {};
@@ -60,11 +63,13 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
             } else {
                 if (!selectedTemplate) { showToast('❌ Please select a template', true); setSending(false); return; }
 
-                // Validate image URL if template has image header
-                if (selectedTemplateInfo?.headerFormat === 'IMAGE' && !headerImageUrl.trim()) {
-                    showToast('❌ Please provide the header image URL', true);
-                    setSending(false);
-                    return;
+                // Validate media if template has media header
+                if (selectedTemplateInfo?.headerFormat && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo.headerFormat)) {
+                    if (!headerImageUrl.trim() && !headerMediaFile) {
+                        showToast(`❌ Please provide the header ${selectedTemplateInfo.headerFormat.toLowerCase()}`, true);
+                        setSending(false);
+                        return;
+                    }
                 }
 
                 // Check all variable values filled
@@ -75,13 +80,33 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                     return;
                 }
 
-                // Build components — header first (if image), then body
+                let mediaId = null;
+                if (headerMediaFile) {
+                    try {
+                        const mediaFormData = new FormData();
+                        mediaFormData.append('file', headerMediaFile);
+                        const mediaRes = await fetch('/api/media', { method: 'POST', body: mediaFormData });
+                        const mediaData = await mediaRes.json();
+                        if (!mediaData.success) { showToast('❌ Failed to upload media file', true); setSending(false); return; }
+                        mediaId = mediaData.mediaId;
+                    } catch (err) { showToast('❌ Error uploading media', true); setSending(false); return; }
+                }
+
+                // Build components — header first
                 const components = [];
-                if (selectedTemplateInfo?.headerFormat === 'IMAGE') {
-                    components.push({
-                        type: 'header',
-                        parameters: [{ type: 'image', image: { link: headerImageUrl.trim() } }]
-                    });
+                if (selectedTemplateInfo?.headerFormat && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo.headerFormat)) {
+                    const mediaType = selectedTemplateInfo.headerFormat.toLowerCase();
+                    if (mediaId) {
+                        components.push({
+                            type: 'header',
+                            parameters: [{ type: mediaType, [mediaType]: { id: mediaId } }]
+                        });
+                    } else if (headerImageUrl.trim()) {
+                        components.push({
+                            type: 'header',
+                            parameters: [{ type: mediaType, [mediaType]: { link: headerImageUrl.trim() } }]
+                        });
+                    }
                 }
                 if (selectedTemplateInfo?.variables.length > 0) {
                     components.push({
@@ -196,27 +221,46 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                         </select>
 
                         {/* Dynamic variable fields */}
-                        {/* Image header URL field */}
-                        {selectedTemplateInfo?.headerFormat === 'IMAGE' && (
+                        {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo?.headerFormat) && (
                             <div className={styles.variablesBlock} style={{ marginTop: '14px' }}>
-                                <div className={styles.variablesTitle}>🖼️ Header Image</div>
+                                <div className={styles.variablesTitle}>📎 Header {selectedTemplateInfo.headerFormat}</div>
                                 <div className={styles.variableRow}>
-                                    <label className={styles.variableLabel}>Image URL (publicly accessible link)</label>
+                                    <label className={styles.variableLabel}>Option 1: Public URL</label>
                                     <input
                                         className={styles.input}
                                         type="url"
-                                        placeholder="https://yoursite.com/banner.jpg"
+                                        placeholder={`https://yoursite.com/file.${selectedTemplateInfo.headerFormat === 'IMAGE' ? 'jpg' : selectedTemplateInfo.headerFormat === 'VIDEO' ? 'mp4' : 'pdf'}`}
                                         value={headerImageUrl}
-                                        onChange={e => setHeaderImageUrl(e.target.value)}
+                                        onChange={e => {setHeaderImageUrl(e.target.value); setHeaderMediaFile(null);}}
                                     />
-                                    <span style={{ fontSize: '11px', color: 'var(--text-muted, #888)', marginTop: '4px' }}>
-                                        Must be a direct image link (jpg/png). You can use <strong>imgbb.com</strong> or <strong>postimages.org</strong> to host it.
-                                    </span>
+                                </div>
+                                <div style={{ textAlign: 'center', margin: '8px 0', color: 'var(--text-muted, #888)' }}>— OR —</div>
+                                <div className={styles.variableRow}>
+                                    <label className={styles.variableLabel}>Option 2: Upload File</label>
+                                    <input
+                                        type="file"
+                                        ref={headerMediaInputRef}
+                                        style={{ display: 'none' }}
+                                        accept={selectedTemplateInfo.headerFormat === 'IMAGE' ? 'image/*' : selectedTemplateInfo.headerFormat === 'VIDEO' ? 'video/mp4' : '.pdf,.doc,.docx'}
+                                        onChange={e => {
+                                            if (e.target.files && e.target.files[0]) {
+                                                setHeaderMediaFile(e.target.files[0]);
+                                                setHeaderImageUrl('');
+                                            }
+                                        }}
+                                    />
+                                    <button 
+                                        type="button"
+                                        style={{ padding: '8px', fontSize: '14px', width: '100%', border: '1px solid #ccc', borderRadius: '4px', cursor: 'pointer', backgroundColor: headerMediaFile ? '#e0f2fe' : '#f9f9f9', color: headerMediaFile ? '#0284c7' : '#333' }}
+                                        onClick={() => headerMediaInputRef.current.click()}
+                                    >
+                                        {headerMediaFile ? `📎 ${headerMediaFile.name}` : 'Upload File From Computer'}
+                                    </button>
                                 </div>
                             </div>
                         )}
 
-                        {selectedTemplateInfo?.headerFormat && selectedTemplateInfo.headerFormat !== 'IMAGE' && (
+                        {selectedTemplateInfo?.headerFormat && !['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo.headerFormat) && (
                             <div className={styles.note} style={{ marginTop: '12px' }}>
                                 ℹ️ This template has a <strong>{selectedTemplateInfo.headerFormat}</strong> header (handled by Meta automatically).
                             </div>

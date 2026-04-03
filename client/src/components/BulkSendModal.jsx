@@ -5,8 +5,10 @@ export default function BulkSendModal({ onClose, showToast }) {
     const [templates, setTemplates] = useState([]);
     const [selectedTemplate, setSelectedTemplate] = useState('');
     const [file, setFile] = useState(null);
+    const [headerMediaFile, setHeaderMediaFile] = useState(null);
     const [sending, setSending] = useState(false);
     const fileInputRef = useRef(null);
+    const headerMediaInputRef = useRef(null);
 
     // Fetch templates on mount
     useEffect(() => {
@@ -23,6 +25,12 @@ export default function BulkSendModal({ onClose, showToast }) {
     const handleFileChange = (e) => {
         if (e.target.files && e.target.files[0]) {
             setFile(e.target.files[0]);
+        }
+    };
+
+    const handleHeaderMediaChange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+            setHeaderMediaFile(e.target.files[0]);
         }
     };
 
@@ -67,9 +75,36 @@ export default function BulkSendModal({ onClose, showToast }) {
         }
 
         setSending(true);
+
+        let mediaId = null;
+        if (headerMediaFile) {
+            try {
+                const mediaFormData = new FormData();
+                mediaFormData.append('file', headerMediaFile);
+                const mediaRes = await fetch('/api/media', {
+                    method: 'POST',
+                    body: mediaFormData,
+                });
+                const mediaData = await mediaRes.json();
+                if (!mediaData.success) {
+                    showToast?.('❌ Failed to upload media file', true);
+                    setSending(false);
+                    return;
+                }
+                mediaId = mediaData.mediaId;
+            } catch (err) {
+                showToast?.('❌ Error uploading media', true);
+                setSending(false);
+                return;
+            }
+        }
+
         const formData = new FormData();
         formData.append('template_name', selectedTemplate);
         formData.append('file', file);
+        if (mediaId) {
+            formData.append('media_id', mediaId);
+        }
 
         try {
             const res = await fetch('/api/campaigns/bulk-upload', {
@@ -135,6 +170,7 @@ export default function BulkSendModal({ onClose, showToast }) {
                             onChange={e => {
                                 setSelectedTemplate(e.target.value);
                                 setFile(null);
+                                setHeaderMediaFile(null);
                             }}
                         >
                             <option value="">-- Choose a template --</option>
@@ -154,9 +190,9 @@ export default function BulkSendModal({ onClose, showToast }) {
                             <div className={styles.codeBlock}>
                                 {getRequiredHeaders().join(', ')}
                             </div>
-                            {selectedTemplateInfo?.headerFormat === 'IMAGE' && (
+                            {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo?.headerFormat) && (
                                 <p className={styles.infoText} style={{ marginTop: '10px', color: '#f59e0b' }}>
-                                    🖼️ <strong>image_url</strong> column = public URL to the banner image for each row (can be the same URL for all rows).
+                                    🖼️ <strong>Note:</strong> You can upload a media file below to use for all contacts, OR provide a public URL in the CSV column (if applicable).
                                 </p>
                             )}
                             <button className={styles.downloadBtn} onClick={downloadSampleCsv}>
@@ -185,6 +221,31 @@ export default function BulkSendModal({ onClose, showToast }) {
                                 </div>
                                 <div className={styles.fileHint}>
                                     {file ? `${(file.size / 1024).toFixed(1)} KB` : 'Only .csv files are supported'}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {selectedTemplate && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplateInfo?.headerFormat) && (
+                        <div className={styles.field} style={{ marginTop: '8px' }}>
+                            <label className={styles.label}>3. Upload Header Media (Optional)</label>
+                            <input
+                                type="file"
+                                ref={headerMediaInputRef}
+                                style={{ display: 'none' }}
+                                accept={selectedTemplateInfo.headerFormat === 'IMAGE' ? 'image/*' : selectedTemplateInfo.headerFormat === 'VIDEO' ? 'video/mp4' : '.pdf,.doc,.docx'}
+                                onChange={handleHeaderMediaChange}
+                            />
+                            <div
+                                className={`${styles.fileBox} ${headerMediaFile ? styles.fileSelected : ''}`}
+                                onClick={() => headerMediaInputRef.current.click()}
+                            >
+                                <span className={styles.fileIcon}>📎</span>
+                                <div className={styles.fileName}>
+                                    {headerMediaFile ? headerMediaFile.name : `Click to browse ${selectedTemplateInfo.headerFormat.toLowerCase()} file`}
+                                </div>
+                                <div className={styles.fileHint}>
+                                    {headerMediaFile ? `${(headerMediaFile.size / 1024).toFixed(1)} KB` : 'This file will be sent to all contacts'}
                                 </div>
                             </div>
                         </div>
