@@ -208,7 +208,7 @@ router.post('/campaigns', async (req, res) => {
 // ⚠️ MUST be before /campaigns/:id routes or Express reads 'bulk-upload' as :id
 router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) => {
     try {
-        const { template_name, media_id } = req.body;
+        const { template_name, media_id, media_url } = req.body;
         const file = req.file;
 
         if (!file || !template_name) return res.status(400).json({ success: false, error: 'CSV file and template_name are required' });
@@ -297,6 +297,22 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                         bulkContent += `\nCampaign ID: ${campaign._id}`;
                     }
 
+                    let metadataObj = {
+                        manual: true,
+                        sent_by: 'bulk',
+                        template_name,
+                        campaign_id: campaign._id,
+                        template_header_format: templateInfo.headerFormat,
+                        template_body: templateInfo.preview || ''
+                    };
+                    if (media_url) {
+                        metadataObj.template_header_url = media_url;
+                    } else if (templateInfo.headerFormat === 'IMAGE') {
+                        // Fallback in case old CSV syntax uploaded
+                        const imageUrl = String(row['image_url'] || '').trim();
+                        if (imageUrl) metadataObj.template_header_url = imageUrl;
+                    }
+
                     conversation.messages.push({
                         role: 'assistant',
                         content: bulkContent,
@@ -304,12 +320,7 @@ router.post('/campaigns/bulk-upload', upload.single('file'), async (req, res) =>
                         message_type: 'template',
                         message_id: messageId,
                         delivery_status: 'sent',
-                        metadata: {
-                            manual: true,
-                            sent_by: 'bulk',
-                            template_name,
-                            campaign_id: campaign._id,
-                        },
+                        metadata: metadataObj,
                     });
                     conversation.last_message_at = new Date();
                     await conversation.save();
@@ -482,7 +493,7 @@ router.post('/scheduler/follow-up', async (req, res) => {
 // ═════════════════════════════════════════════════════
 router.post('/send-message', async (req, res) => {
     try {
-        const { phone_number, message, template_name, language, components } = req.body;
+        const { phone_number, message, template_name, language, components, media_url } = req.body;
         let result;
         if (template_name) {
             // Pass language and components (variable values) if provided
@@ -544,16 +555,20 @@ router.post('/send-message', async (req, res) => {
                         });
                     }
                     
-                    // Extract header image/video URL if provided by the user
-                    const headerComponent = components.find(c => c.type === 'header');
-                    if (headerComponent && headerComponent.parameters && headerComponent.parameters.length > 0) {
-                        const hParam = headerComponent.parameters[0];
-                        if (hParam.type === 'image' && (hParam.image?.link || hParam.image?.id)) {
-                            metadata.template_header_url = hParam.image.link || `[media_id: ${hParam.image.id}]`;
-                        } else if (hParam.type === 'video' && (hParam.video?.link || hParam.video?.id)) {
-                            metadata.template_header_url = hParam.video.link || `[media_id: ${hParam.video.id}]`;
-                        } else if (hParam.type === 'document' && (hParam.document?.link || hParam.document?.id)) {
-                            metadata.template_header_url = hParam.document.link || `[media_id: ${hParam.document.id}]`;
+                    if (media_url) {
+                        metadata.template_header_url = media_url;
+                    } else {
+                        // Extract header image/video URL if provided by the user
+                        const headerComponent = components.find(c => c.type === 'header');
+                        if (headerComponent && headerComponent.parameters && headerComponent.parameters.length > 0) {
+                            const hParam = headerComponent.parameters[0];
+                            if (hParam.type === 'image' && (hParam.image?.link || hParam.image?.id)) {
+                                metadata.template_header_url = hParam.image.link || `[media_id: ${hParam.image.id}]`;
+                            } else if (hParam.type === 'video' && (hParam.video?.link || hParam.video?.id)) {
+                                metadata.template_header_url = hParam.video.link || `[media_id: ${hParam.video.id}]`;
+                            } else if (hParam.type === 'document' && (hParam.document?.link || hParam.document?.id)) {
+                                metadata.template_header_url = hParam.document.link || `[media_id: ${hParam.document.id}]`;
+                            }
                         }
                     }
                 }
@@ -714,7 +729,15 @@ router.post('/media', upload.single('file'), async (req, res) => {
 
         const { mimeType: finalMime, filename: finalName } = remapMimeForMeta(file.mimetype, file.originalname);
         const mediaId = await whatsappService.uploadMedia(file.buffer, finalMime, finalName);
-        res.json({ success: true, mediaId });
+
+        // Save locally for dashboard UI preview
+        const localFileName = `${Date.now()}_${finalName}`;
+        const uploadsDir = path.join(__dirname, '../../public/uploads');
+        if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+        fs.writeFileSync(path.join(uploadsDir, localFileName), file.buffer);
+        const mediaUrl = `/api/uploads/${localFileName}`;
+
+        res.json({ success: true, mediaId, mediaUrl });
     } catch (err) {
         logger.error('❌ POST /media failed', { error: err.message });
         res.status(500).json({ success: false, error: err.message });

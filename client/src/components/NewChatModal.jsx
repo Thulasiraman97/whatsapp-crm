@@ -78,6 +78,7 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                 }
 
                 let mediaId = null;
+                let mediaUrl = null;
                 if (headerMediaFile) {
                     try {
                         const mediaFormData = new FormData();
@@ -86,6 +87,7 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                         const mediaData = await mediaRes.json();
                         if (!mediaData.success) { showToast('❌ Failed to upload media file', true); setSending(false); return; }
                         mediaId = mediaData.mediaId;
+                        mediaUrl = mediaData.mediaUrl;
                     } catch (err) { showToast('❌ Error uploading media', true); setSending(false); return; }
                 }
 
@@ -118,6 +120,7 @@ export default function NewChatModal({ onClose, onSuccess, showToast }) {
                         template_name: selectedTemplate,
                         language: selectedTemplateInfo?.language || 'en_US',
                         components,
+                        media_url: mediaUrl
                     }),
                 });
                 const json = await res.json();

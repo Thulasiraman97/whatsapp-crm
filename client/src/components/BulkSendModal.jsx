@@ -81,6 +81,7 @@ export default function BulkSendModal({ onClose, showToast }) {
         setSending(true);
 
         let mediaId = null;
+        let mediaUrl = null;
         if (headerMediaFile) {
             try {
                 const mediaFormData = new FormData();
@@ -96,6 +97,7 @@ export default function BulkSendModal({ onClose, showToast }) {
                     return;
                 }
                 mediaId = mediaData.mediaId;
+                mediaUrl = mediaData.mediaUrl;
             } catch (err) {
                 showToast?.('❌ Error uploading media', true);
                 setSending(false);
@@ -108,6 +110,9 @@ export default function BulkSendModal({ onClose, showToast }) {
         formData.append('file', file);
         if (mediaId) {
             formData.append('media_id', mediaId);
+        }
+        if (mediaUrl) {
+            formData.append('media_url', mediaUrl);
         }
 
         try {
