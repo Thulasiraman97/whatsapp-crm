@@ -40,6 +40,42 @@ router.post('/webhook', async (req, res) => {
             for (const entry of entries) {
                 const changes = entry.changes || [];
                 for (const change of changes) {
+                    // Handle Facebook Lead Forms
+                    if (change.field === 'leadgen') {
+                        try {
+                            const leadgenId = change.value.leadgen_id;
+                            if (leadgenId) {
+                                logger.info('🎯 New Facebook LeadGen received', { leadgenId });
+                                
+                                const leadUrl = `https://graph.facebook.com/${config.whatsapp.apiVersion}/${leadgenId}?access_token=${config.facebook.accessToken}`;
+                                const leadRes = await axios.get(leadUrl);
+                                const fieldData = leadRes.data.field_data || [];
+                                
+                                let phone = null;
+                                let name = null;
+                                
+                                for (const field of fieldData) {
+                                    if (field.name === 'phone_number' && field.values.length > 0) {
+                                        phone = field.values[0];
+                                    }
+                                    if (field.name === 'full_name' && field.values.length > 0) {
+                                        name = field.values[0];
+                                    }
+                                }
+                                
+                                if (phone) {
+                                    phone = phone.replace(/[^0-9]/g, ''); // Ensure only numbers
+                                    logger.info('📱 Sending april_camp template to new lead', { phone, name });
+                                    
+                                    const whatsappService = (await import('../services/whatsapp.service.js')).default;
+                                    await whatsappService.sendTemplate(phone, 'april_camp', 'en');
+                                }
+                            }
+                        } catch (err) {
+                            logger.error('❌ Failed to process leadgen webhook', { error: err.response?.data || err.message });
+                        }
+                    }
+
                     // Instagram field is 'comments', Facebook field is 'feed'
                     if (change.field === 'comments' || change.field === 'feed') {
                         const value = change.value;
