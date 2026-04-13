@@ -46,6 +46,88 @@ LinkedIn: linkedin.com/in/praburaju
 
 ## COURSES OFFERED
 
+### AI Agent & Automation Courses
+
+#### AI Agent Workflow Automation Program (8 Weeks)
+Duration: 8 weeks (40 hours)
+Mode: 100% Online (Live sessions + recordings)
+Fee: Rs. 19,999
+Outcome: Job-ready AI automation skills with portfolio
+
+Key Value Proposition:
+- Build AI agents that can think, plan, and execute tasks
+- Learn automation using real tools like n8n and APIs
+- Gain hands-on experience with real-world workflows
+- Create 8 production-ready projects
+- Get internship and placement assistance
+
+Tools & Technologies:
+- n8n (workflow automation)
+- OpenClaw (autonomous AI agents)
+- NemoClaw (AI security & sandboxing)
+- Gmail API (email automation)
+- WhatsApp API (chatbot & messaging automation)
+- Ollama (LLM reasoning engine)
+
+Curriculum Breakdown:
+- Week 1: AI Foundations - Introduction to AI, chatbots, copilots, and AI agents. Setup tools: n8n, OpenClaw, APIs. Build first automation workflow.
+- Week 2: Workflow Automation (n8n) - API integrations and HTTP requests, Conditional logic and workflows, Error handling and retry mechanisms. Project: Smart lead capture system.
+- Week 3: WhatsApp Automation - WhatsApp Business API setup, Chatbot development, AI-powered responses. Project: WhatsApp business assistant.
+- Week 4: Email Automation - Gmail API integration, Email classification and summarization, Auto-replies and workflow triggers. Project: AI email assistant.
+- Week 5: Autonomous AI Agents - OpenClaw architecture, Skill-based AI agent development, Integration with automation workflows. Project: Personal AI assistant.
+- Week 6: Jarvis AI System - Multi-agent system design, AI assistant with multiple capabilities, Security using NemoClaw. Project: Full Jarvis AI build.
+- Week 7: AI Chatbot Deployment - RAG (Retrieval Augmented Generation), Vector databases (Pinecone, Supabase), Multi-channel chatbot deployment. Project: Business AI chatbot.
+- Week 8: Career Preparation - Portfolio and GitHub setup, Resume and LinkedIn optimization, Interview preparation and mock interviews, Final project presentation.
+
+Projects Included:
+1. Hello World Automation (Webhook -> WhatsApp)
+2. Smart Lead Capture System
+3. WhatsApp Business Assistant
+4. AI Email Assistant
+5. Personal AI Assistant
+6. Jarvis AI System
+7. Business AI Chatbot
+8. Final Portfolio Project
+
+Features & Benefits:
+- 40+ hours of live training
+- Instructor-led sessions
+- Hands-on labs and assignments
+- Weekly project submissions
+- Session recordings
+- Career guidance and mentorship
+- Psychometric career assessment
+- Community access
+
+Certification:
+- Certificate of completion
+- Recognized by AICRA
+- Proof of hands-on project experience
+
+Career Outcomes - Job Roles:
+- AI Automation Engineer
+- AI Agent Developer
+- Prompt Engineer
+- WhatsApp Chatbot Developer
+- No-code AI Developer
+- AI Workflow Developer
+- AI Solutions Consultant
+- Freelance Bot Developer
+
+Industry Demand:
+- 5M+ AI automation jobs expected by 2027
+- 60% productivity increase using automation
+- Rs. 25L+ average salary (AI automation roles in India)
+- 95% companies adopting AI workflows
+
+Placement & Support:
+- Guaranteed internship opportunity
+- Dedicated placement assistance
+- Resume building support
+- Mock interviews and hiring guidance
+
+Contact: +91 9342335655 | Website: www.wele.in
+
 ### Freshers
 - Generative AI & LLM (8 Weeks)
 - Agentic AI - Autonomous AI Workers (8 Weeks)
@@ -159,7 +241,7 @@ const INTENT_RULES = [
 
     // WeLe info
     { intent: 'wele_info', score: 10, patterns: [/what is wele/i, /about wele/i, /who is wele/i, /tell me about wele/i, /wele intellitech/i, /wele\.in/i] },
-    { intent: 'course_inquiry', score: 15, patterns: [/what courses/i, /list.*courses/i, /courses.*available/i, /data science/i, /cybersecurity/i, /python.*full stack/i, /web3/i, /generative ai/i, /\bllm\b/i, /ui\/ux/i, /cloud.*devops/i, /agentic ai/i] },
+    { intent: 'course_inquiry', score: 15, patterns: [/what courses/i, /list.*courses/i, /courses.*available/i, /data science/i, /cybersecurity/i, /python.*full stack/i, /web3/i, /generative ai/i, /\bllm\b/i, /ui\/ux/i, /cloud.*devops/i, /agentic ai/i, /ai.*agent/i, /automation/i, /n8n/i, /workflow/i, /openclaw/i, /chatbot/i, /whatsapp.*api/i, /email.*automation/i, /jarvis/i, /rag/i, /vector/i, /prompt.*engineer/i, /no-code/i, /ai.*automation/i] },
     { intent: 'features_inquiry', score: 10, patterns: [/career compass/i, /mock interview/i, /interviewx/i, /learning circles/i, /mentorship/i, /gamified/i, /features/i, /what.*offer/i] },
     { intent: 'event_inquiry', score: 10, patterns: [/event/i, /masterclass/i, /seminar/i, /upcoming/i, /vellammal/i, /hackathon/i, /faculty/i] },
 
