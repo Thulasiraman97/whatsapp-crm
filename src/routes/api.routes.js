@@ -632,8 +632,6 @@ router.get('/inbox', async (req, res) => {
             .sort({ last_message_at: -1 })
             .limit(1000)
             .lean();
-        
-        console.log(`📡 [API] /inbox called: Found ${conversations.length} records in DB`);
 
         // Bulk-fetch lead names for all phone numbers in one DB query
         const phones = conversations.map(c => c.phone_number);

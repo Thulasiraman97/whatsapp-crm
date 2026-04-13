@@ -13,6 +13,7 @@ import whatsappService from './whatsapp.service.js';
 import schedulerEngine from './scheduler.engine.js';
 import AnalyticsEvent from '../models/AnalyticsEvent.js';
 import WhatsAppLead from '../models/WhatsAppLead.js';
+import EnrollmentLog from '../models/EnrollmentLog.js';
 import config from '../config/index.js';
 import logger from '../utils/logger.js';
 import axios from 'axios';
@@ -196,6 +197,18 @@ class ConversationOrchestrator {
             return true;
         }
 
+        if (interactiveId === 'speak_to_counselor' || (messageText && messageText.includes('Speak to Counselor'))) {
+            await whatsappService.sendText(phoneNumber, 'Please contact our counselor directly at this number:\n\n📞 +91 9342335655\n\nThey will be happy to assist you!');
+            
+            conversation.messages.push({
+                role: 'assistant',
+                content: '[Sent Counselor Number +91 9342335655]',
+                timestamp: new Date(),
+            });
+            await conversation.save();
+            return true;
+        }
+
         // Handle "View Course Brochure" button click
         if (messageText && messageText.includes('View Course Brochure')) {
             try {
@@ -222,6 +235,44 @@ class ConversationOrchestrator {
                 });
             } catch (err) {
                 logger.error('❌ Failed to send brochure', { error: err.message, phone: phoneNumber });
+            }
+            return true;
+        }
+
+        // Handle View Referrals button click
+        if (interactiveId && interactiveId.startsWith('VIEW_REFS_')) {
+            try {
+                const referralCode = interactiveId.replace('VIEW_REFS_', '');
+                const referrals = await EnrollmentLog.find({ referralCode, paymentStatus: 'SUCCESS' });
+                
+                if (referrals.length === 0) {
+                    await whatsappService.sendText(phoneNumber, `Ah! You don't have any successful referrals yet for the code ${referralCode}. Keep sharing!`);
+                } else {
+                    let msgList = `📊 *Your Referral Stats for ${referralCode}*\n\n`;
+                    msgList += `Total Referrals: *${referrals.length}*\n\n`;
+                    msgList += `*List of Users:*\n`;
+                    referrals.forEach((ref, idx) => {
+                        msgList += `${idx + 1}. ${ref.learnerName} - ${ref.batchName}\n`;
+                    });
+                    
+                    await whatsappService.sendText(phoneNumber, msgList);
+                }
+
+                conversation.messages.push({
+                    role: 'assistant',
+                    content: '[Sent Referral List]',
+                    timestamp: new Date(),
+                });
+                await conversation.save();
+
+                await AnalyticsEvent.create({
+                    event_type: 'referral_list_viewed',
+                    phone_number: phoneNumber,
+                    lead_id: lead._id,
+                    data: { referralCode },
+                });
+            } catch (err) {
+                logger.error('❌ Failed to fetch referral list', { error: err.message, phone: phoneNumber });
             }
             return true;
         }

@@ -7,6 +7,7 @@ import ScheduledEvent from '../models/ScheduledEvent.js';
 import Lead from '../models/Lead.js';
 import whatsappService from './whatsapp.service.js';
 import facebookService from './facebook.service.js';
+import enrollmentSyncService from './enrollment.sync.service.js';
 import logger from '../utils/logger.js';
 
 class SchedulerEngine {
@@ -39,10 +40,16 @@ class SchedulerEngine {
         // AUTO-SYNC Meta Comments every 15 minutes
         this.jobs.push(
             cron.schedule('*/15 * * * *', () => {
-                logger.info('🔄 Auto-Syncing Meta Comments...');
                 facebookService.syncComments('all').catch(err => {
                     logger.error('❌ Auto-Sync failed', { error: err.message });
                 });
+            })
+        );
+
+        // AUTO-SYNC Enrollments every 15 minutes
+        this.jobs.push(
+            cron.schedule('*/15 * * * *', () => {
+                enrollmentSyncService.syncEnrollments();
             })
         );
 

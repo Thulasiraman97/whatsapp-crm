@@ -52,7 +52,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Request logging
 app.use((req, res, next) => {
-    if (req.path !== '/api/health') {
+    if (req.path !== '/api/health' && req.path !== '/api/inbox') {
         logger.debug(`${req.method} ${req.path}`, {
             ip: req.ip,
             query: req.query,
