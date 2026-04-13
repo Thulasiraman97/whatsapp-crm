@@ -118,11 +118,10 @@ class ConversationOrchestrator {
             conversation.last_message_at = new Date();
             await conversation.save();
 
-            // Handle interactive CTA buttons (like contact_human)
-            if (interactiveId) {
-                const handled = await this._handleInteractiveId(phoneNumber, lead, conversation, interactiveId, messageText);
-                if (handled) return;
-            }
+            // Handle interactive CTA buttons or text-based quick replies like "View Course Brochure"
+            const handledInteractive = await this._handleInteractiveId(phoneNumber, lead, conversation, interactiveId, messageText);
+            if (handledInteractive) return;
+
 
             if (lead.ai_reply_enabled === false) {
                 logger.info('⏸️ AI reply disabled for this lead', { phone: phoneNumber });
