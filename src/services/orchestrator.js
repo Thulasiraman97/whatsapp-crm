@@ -227,22 +227,41 @@ class ConversationOrchestrator {
         // Handle "View Course Brochure" button click
         const lowerInteractText = messageText ? messageText.toLowerCase() : '';
         const lowerInteractId = interactiveId ? interactiveId.toLowerCase() : '';
+        logger.info('🔍 _handleInteractiveId check', { lowerInteractText, lowerInteractId, interactiveId, messageText });
         if (lowerInteractText.includes('view course brochure') || lowerInteractId.includes('brochure')) {
+            logger.info('📄 Brochure button triggered', { phone: phoneNumber, messageText, interactiveId });
             try {
-                let brochurePath = path.join(__dirname, '../assets/Brochure.pdf');
-                // Fallback for live/production environments where __dirname might differ
-                if (!fs.existsSync(brochurePath)) {
-                    brochurePath = path.join(process.cwd(), 'src/assets/Brochure.pdf');
+                // Try all possible paths and log each one for debugging
+                const path1 = path.join(__dirname, '../assets/Brochure.pdf');
+                const path2 = path.join(process.cwd(), 'src/assets/Brochure.pdf');
+                const path3 = path.join(process.cwd(), 'assets/Brochure.pdf');
+
+                logger.info('📂 Brochure path candidates', {
+                    path1, exists1: fs.existsSync(path1),
+                    path2, exists2: fs.existsSync(path2),
+                    path3, exists3: fs.existsSync(path3),
+                });
+
+                let brochurePath = null;
+                if (fs.existsSync(path1)) brochurePath = path1;
+                else if (fs.existsSync(path2)) brochurePath = path2;
+                else if (fs.existsSync(path3)) brochurePath = path3;
+
+                if (!brochurePath) {
+                    logger.error('❌ Brochure.pdf not found in any path', { path1, path2, path3 });
+                    await whatsappService.sendText(phoneNumber,
+                        '📄 Sorry, we are unable to send the brochure right now. Please contact us directly:\n\n📞 +91 9342335655\n📧 info@wele.in\n\nWe will share the brochure with you shortly!'
+                    );
+                } else {
+                    logger.info('✅ Brochure found, sending...', { brochurePath });
+                    await whatsappService.sendLocalDocument(
+                        phoneNumber,
+                        brochurePath,
+                        'WeLe_AI_Course_Brochure.pdf',
+                        'Here is the complete course brochure! 🚀 Let me know if you have any questions or need enrollment assistance.'
+                    );
+                    logger.info('✅ Brochure sent successfully', { phone: phoneNumber });
                 }
-                if (!fs.existsSync(brochurePath)) {
-                    brochurePath = path.join(process.cwd(), 'assets/Brochure.pdf');
-                }
-                await whatsappService.sendLocalDocument(
-                    phoneNumber,
-                    brochurePath,
-                    'WeLe_AI_Course_Brochure.pdf',
-                    'Here is the complete course brochure! 🚀 Let me know if you have any questions or need enrollment assistance.'
-                );
 
                 conversation.messages.push({
                     role: 'assistant',
@@ -258,7 +277,13 @@ class ConversationOrchestrator {
                     data: { source: 'camp_template_button' },
                 });
             } catch (err) {
-                logger.error('❌ Failed to send brochure', { error: err.message, phone: phoneNumber });
+                logger.error('❌ Failed to send brochure', { error: err.message, stack: err.stack, phone: phoneNumber });
+                // Send fallback message so the user is never left hanging
+                try {
+                    await whatsappService.sendText(phoneNumber,
+                        '📄 Sorry, we are having trouble sending the brochure right now. Please contact us:\n\n📞 +91 9342335655\n📧 info@wele.in\n\nWe will share the brochure with you shortly!'
+                    );
+                } catch (_) { /* best effort */ }
             }
             return true;
         }
