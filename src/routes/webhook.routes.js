@@ -100,10 +100,55 @@ router.post('/webhook', async (req, res) => {
                                         phone = '91' + phone;
                                     }
 
-                                    logger.info('📱 Sending april_camp template to new FB lead', { phone, name });
+                                    logger.info('📱 Sending custom welcome content to new FB lead', { phone, name });
                                     
-                                    const whatsappService = (await import('../services/whatsapp.service.js')).default;
-                                    await whatsappService.sendTemplate(phone, 'april_camp', 'en');
+                                    try {
+                                        const whatsappService = (await import('../services/whatsapp.service.js')).default;
+                                        const path = (await import('path')).default;
+                                        const fs = (await import('fs')).default;
+                                        const __filename = (await import('url')).fileURLToPath(import.meta.url);
+                                        const __dirname = path.dirname(__filename);
+
+                                        const welcomeText = 
+`Hi👋
+Thank you for your interest in our AI Agent Automation Course 🚀
+
+Curious to see what you'll actually build in 8 weeks and how this can shape your career? 👀
+
+🌐 Explore on WeLe: https://wele.in/
+
+This program is specially designed for freshers to help you build real AI Agents and become job-ready fast.
+
+⚡ *Limited seats available — filling fast!*
+Secure your spot early to avoid missing out.
+
+If you have any questions or need guidance, feel free to reply here — we're happy to help 😊
+
+📞 Need more details or enrollment assistance?
+Call/WhatsApp: +91 93423 35655`;
+
+                                        await whatsappService.sendText(phone, welcomeText);
+
+                                        // Send Brochure PDF
+                                        const path1 = path.join(__dirname, '../assets/Brochure.pdf');
+                                        const path2 = path.join(process.cwd(), 'src/assets/Brochure.pdf');
+                                        const path3 = path.join(process.cwd(), 'assets/Brochure.pdf');
+                                        let brochurePath = null;
+                                        if (fs.existsSync(path1)) brochurePath = path1;
+                                        else if (fs.existsSync(path2)) brochurePath = path2;
+                                        else if (fs.existsSync(path3)) brochurePath = path3;
+
+                                        if (brochurePath) {
+                                            await whatsappService.sendLocalDocument(
+                                                phone,
+                                                brochurePath,
+                                                'WeLe_AI_Course_Brochure.pdf',
+                                                '📄 Here is our complete course brochure!'
+                                            );
+                                        }
+                                    } catch (err) {
+                                        logger.error('❌ Failed to send welcome content to FB lead', { phone, error: err.message });
+                                    }
 
                                     // Save the Lead so it doesn't get treated as a generic New Contact again
                                     await Lead.findOneAndUpdate(
