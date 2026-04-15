@@ -190,6 +190,20 @@ Call/WhatsApp: +91 93423 35655`;
                         logger.error('❌ Brochure.pdf not found for new contact', { path1, path2, path3 });
                     }
 
+                    // ── Zoho Cliq notification ─────────────────────────────
+                    try {
+                        const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
+                        const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
+                        const now = new Date();
+                        const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+                        const istTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+                        const cliqMsg = `🔔 *New WhatsApp Lead!*\n\n📱 Phone: +${phoneNumber}\n📅 Date: ${istDate}\n⏰ Time: ${istTime} (IST)\n💬 First Message: "${messageText?.substring(0, 100)}"\n\n✅ Welcome text + Brochure sent automatically.`;
+                        await axios.post(ZOHO_URL, { text: cliqMsg });
+                        logger.info('📱 Zoho Cliq new lead notification sent', { phone: phoneNumber });
+                    } catch (cliqErr) {
+                        logger.error('❌ Zoho Cliq notification failed', { error: cliqErr.message });
+                    }
+
                     conversation.messages.push({
                         role: 'assistant',
                         content: '[Sent welcome text + Brochure.pdf]',
