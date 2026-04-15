@@ -80,17 +80,19 @@ router.post('/webhook', async (req, res) => {
                                 let name = null;
                                 
                                 for (const field of fieldData) {
+                                    const fName = field.name.toLowerCase();
                                     // Handle variation in standard and custom field names
-                                    if (['phone_number', 'phone', 'contact_number', 'mobile_number'].includes(field.name) && field.values.length > 0) {
+                                    if ((fName.includes('phone') || fName.includes('mobile') || fName.includes('contact') || fName.includes('whatsapp')) && field.values.length > 0) {
                                         phone = field.values[0];
                                     }
-                                    if (['full_name', 'name', 'first_name', 'your_name'].includes(field.name) && field.values.length > 0) {
+                                    if ((fName.includes('name') || fName.includes('first_name') || fName.includes('full_name')) && field.values.length > 0) {
                                         name = field.values[0];
                                     }
                                 }
                                 
                                 if (phone) {
                                     phone = phone.replace(/[^0-9]/g, ''); // Ensure only numbers
+                                    phone = phone.replace(/^0+/, ''); // Remove any leading zeros
                                     
                                     // Meta WhatsApp API requires the country code (91 for India).
                                     // Facebook Lead forms often return 10-digit numbers without '+' if not using a phone field dropdown.
@@ -291,8 +293,9 @@ router.post('/webhook', async (req, res) => {
                     const existingLead = await Lead.findOne({ phone_number: phoneNumber });
                     
                     const isNewContact = !existingConversation && !existingLead;
+                    const isDefaultInterestMsg = messageText && (messageText.toLowerCase().trim() === 'hi, i am interested can you share more details' || messageText.toLowerCase().trim() === 'hi, i am interested can you share more details.');
                     
-                    if (isNewContact && message.type === 'text') {
+                    if ((isNewContact && message.type === 'text') || isDefaultInterestMsg) {
                         logger.info('🆕 New WhatsApp contact detected, sending april_camp template', { phone: phoneNumber });
                         
                         try {

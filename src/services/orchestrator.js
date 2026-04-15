@@ -140,6 +140,24 @@ class ConversationOrchestrator {
             if (scoreDelta) await crmEngine.updateLeadScore(phoneNumber, scoreDelta);
 
             // ── ROUTING LOGIC ──────────────────────────────────────────────
+            const lowerMsg = (messageText || '').toLowerCase().trim();
+
+            // Intercept first-time messages and default interest texts 
+            // since Webhook automatically sends the april_camp template
+            const isFirstEverSession = (await Conversation.countDocuments({ phone_number: phoneNumber })) <= 1;
+            const isFirstEverMessage = isFirstEverSession && conversation.messages.filter(m => m.role === 'user').length <= 1;
+            const isDefaultInterestMsg = lowerMsg === 'hi, i am interested can you share more details' || lowerMsg === 'hi, i am interested can you share more details.';
+
+            if ((isFirstEverMessage && messageType === 'text') || isDefaultInterestMsg) {
+                conversation.messages.push({
+                    role: 'assistant',
+                    content: '[Sent april_camp template via automated trigger]',
+                    timestamp: new Date()
+                });
+                await conversation.save();
+                return { reply: '[Sent april_camp template]', isInteractive: true };
+            }
+
             // Priority order:
             // 1. Human escalation request
             // 2. Track-specific interest (text-based) → _handleCourseCTA
@@ -147,8 +165,6 @@ class ConversationOrchestrator {
             // 4. Enrollment interest keywords → show 3 course CTAs
             // 5. WeLe questions (about company, courses, features, events) → LLM answer
             // 6. Sales AI default (show course CTAs)
-
-            const lowerMsg = (messageText || '').toLowerCase().trim();
 
             // 1. Human escalation
             if (lowerMsg === 'agent' || lowerMsg === 'human' || lowerMsg.includes('talk to someone') || intent.intent === 'customer_support') {
