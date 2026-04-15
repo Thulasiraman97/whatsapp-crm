@@ -142,29 +142,69 @@ class ConversationOrchestrator {
             // ── ROUTING LOGIC ──────────────────────────────────────────────
             const lowerMsg = (messageText || '').toLowerCase().trim();
 
-            // Intercept first-time messages and default interest texts 
-            // since Webhook automatically sends the april_camp template
+            // ── First-time contact: send welcome text + Brochure.pdf ──────
             const isFirstEverSession = (await Conversation.countDocuments({ phone_number: phoneNumber })) <= 1;
             const isFirstEverMessage = isFirstEverSession && conversation.messages.filter(m => m.role === 'user').length <= 1;
-            const isDefaultInterestMsg = lowerMsg === 'hi, i am interested can you share more details' || lowerMsg === 'hi, i am interested can you share more details.';
 
-            if ((isFirstEverMessage && messageType === 'text') || isDefaultInterestMsg) {
-                conversation.messages.push({
-                    role: 'assistant',
-                    content: '[Sent april_camp template via automated trigger]',
-                    timestamp: new Date()
-                });
-                await conversation.save();
-                return { reply: '[Sent april_camp template]', isInteractive: true };
+            if (isFirstEverMessage && messageType === 'text') {
+                logger.info('🆕 First message — sending welcome text + brochure', { phone: phoneNumber });
+                try {
+                    const welcomeText =
+`Hi👋
+Thank you for your interest in our AI Agent Automation Course 🚀
+
+Curious to see what you'll actually build in 8 weeks and how this can shape your career? 👀
+
+🌐 Explore on WeLe: https://wele.in/
+
+This program is specially designed for freshers to help you build real AI Agents and become job-ready fast.
+
+⚡ *Limited seats available — filling fast!*
+Secure your spot early to avoid missing out.
+
+If you have any questions or need guidance, feel free to reply here — we're happy to help 😊
+
+📞 Need more details or enrollment assistance?
+Call/WhatsApp: +91 93423 35655`;
+
+                    await whatsappService.sendText(phoneNumber, welcomeText);
+
+                    // Send Brochure PDF
+                    const path1 = path.join(__dirname, '../assets/Brochure.pdf');
+                    const path2 = path.join(process.cwd(), 'src/assets/Brochure.pdf');
+                    const path3 = path.join(process.cwd(), 'assets/Brochure.pdf');
+                    let brochurePath = null;
+                    if (fs.existsSync(path1)) brochurePath = path1;
+                    else if (fs.existsSync(path2)) brochurePath = path2;
+                    else if (fs.existsSync(path3)) brochurePath = path3;
+
+                    if (brochurePath) {
+                        await whatsappService.sendLocalDocument(
+                            phoneNumber,
+                            brochurePath,
+                            'WeLe_AI_Course_Brochure.pdf',
+                            '📄 Here is our complete course brochure!'
+                        );
+                        logger.info('✅ Welcome text + brochure sent to new contact', { phone: phoneNumber });
+                    } else {
+                        logger.error('❌ Brochure.pdf not found for new contact', { path1, path2, path3 });
+                    }
+
+                    conversation.messages.push({
+                        role: 'assistant',
+                        content: '[Sent welcome text + Brochure.pdf]',
+                        timestamp: new Date(),
+                    });
+                    await conversation.save();
+                } catch (err) {
+                    logger.error('❌ Failed to send welcome message to new contact', { phone: phoneNumber, error: err.message });
+                }
+                return { reply: '[Sent welcome message]', isInteractive: true };
             }
 
             // Priority order:
             // 1. Human escalation request
-            // 2. Track-specific interest (text-based) → _handleCourseCTA
-            // 3. FIRST-EVER message → Skillbridge welcome + 3 course CTAs + docs
-            // 4. Enrollment interest keywords → show 3 course CTAs
-            // 5. WeLe questions (about company, courses, features, events) → LLM answer
-            // 6. Sales AI default (show course CTAs)
+            // 2. WeLe knowledge / LLM answer
 
             // 1. Human escalation
             if (lowerMsg === 'agent' || lowerMsg === 'human' || lowerMsg.includes('talk to someone') || intent.intent === 'customer_support') {

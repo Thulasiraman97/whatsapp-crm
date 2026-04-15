@@ -293,18 +293,9 @@ router.post('/webhook', async (req, res) => {
                     const existingLead = await Lead.findOne({ phone_number: phoneNumber });
                     
                     const isNewContact = !existingConversation && !existingLead;
-                    const isDefaultInterestMsg = messageText && (messageText.toLowerCase().trim() === 'hi, i am interested can you share more details' || messageText.toLowerCase().trim() === 'hi, i am interested can you share more details.');
                     
-                    if ((isNewContact && message.type === 'text') || isDefaultInterestMsg) {
-                        logger.info('🆕 New WhatsApp contact detected, sending april_camp template', { phone: phoneNumber });
-                        
-                        try {
-                            const whatsappService = (await import('../services/whatsapp.service.js')).default;
-                            await whatsappService.sendTemplate(phoneNumber, 'april_camp', 'en');
-                            logger.info('✅ april_camp template sent to new contact', { phone: phoneNumber });
-                        } catch (err) {
-                            logger.error('❌ Failed to send april_camp template', { phone: phoneNumber, error: err.message });
-                        }
+                    if (isNewContact && message.type === 'text') {
+                        logger.info('🆕 New WhatsApp contact detected', { phone: phoneNumber });
 
                         // Save as warm lead in database
                         try {
