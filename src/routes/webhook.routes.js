@@ -76,57 +76,85 @@ router.post('/webhook', async (req, res) => {
                                 const leadRes = await axios.get(leadUrl);
                                 const fieldData = leadRes.data.field_data || [];
                                 
-                                let phone = null;
-                                let name = null;
-                                
-                                for (const field of fieldData) {
-                                    const fName = field.name.toLowerCase();
-                                    // Handle variation in standard and custom field names
-                                    if ((fName.includes('phone') || fName.includes('mobile') || fName.includes('contact') || fName.includes('whatsapp')) && field.values.length > 0) {
-                                        phone = field.values[0];
-                                    }
-                                    if ((fName.includes('name') || fName.includes('first_name') || fName.includes('full_name')) && field.values.length > 0) {
-                                        name = field.values[0];
-                                    }
-                                }
-                                
-                                if (phone) {
-                                    phone = phone.replace(/[^0-9]/g, ''); // Ensure only numbers
-                                    phone = phone.replace(/^0+/, ''); // Remove any leading zeros
+                                    let phone = null;
+                                    let name = null;
+                                    let email = 'N/A';
+                                    let status = 'N/A';
+                                    let startTime = 'N/A';
                                     
-                                    // Meta WhatsApp API requires the country code (91 for India).
-                                    // Facebook Lead forms often return 10-digit numbers without '+' if not using a phone field dropdown.
-                                    if (phone.length === 10) {
-                                        phone = '91' + phone;
+                                    for (const field of fieldData) {
+                                        const fName = field.name.toLowerCase();
+                                        const val = field.values[0] || 'N/A';
+
+                                        if ((fName.includes('phone') || fName.includes('mobile') || fName.includes('contact') || fName.includes('whatsapp'))) {
+                                            phone = val;
+                                        } else if ((fName.includes('name') || fName.includes('first_name') || fName.includes('full_name'))) {
+                                            name = val;
+                                        } else if (fName.includes('email')) {
+                                            email = val;
+                                        } else if (fName.includes('current_status') || fName.includes('status')) {
+                                            status = val;
+                                        } else if (fName.includes('start') || fName.includes('when')) {
+                                            startTime = val;
+                                        }
                                     }
-
-                                    logger.info('📱 Sending april_camp template to new FB lead', { phone, name });
                                     
-                                    const whatsappService = (await import('../services/whatsapp.service.js')).default;
-                                    await whatsappService.sendTemplate(phone, 'april_camp', 'en');
+                                    if (phone && phone !== 'N/A') {
+                                        phone = phone.replace(/[^0-9]/g, ''); // Ensure only numbers
+                                        phone = phone.replace(/^0+/, ''); // Remove any leading zeros
+                                        
+                                        if (phone.length === 10) {
+                                            phone = '91' + phone;
+                                        }
 
-                                    // Save the Lead so it doesn't get treated as a generic New Contact again
-                                    await Lead.findOneAndUpdate(
-                                        { phone_number: phone },
-                                        {
-                                            phone_number: phone,
-                                            wa_id: phone,
-                                            name: name || 'LeadGen User',
-                                            lead_tag: 'warm',
-                                            lead_score: 25,
-                                            source: 'facebook_ad',
-                                            first_interaction: new Date(),
-                                            last_interaction: new Date(),
-                                            funnel_stage: 'interest',
-                                        },
-                                        { upsert: true, new: true }
-                                    );
+                                        logger.info('📱 Sending april_camp template to new FB lead', { phone, name });
+                                        
+                                        const whatsappService = (await import('../services/whatsapp.service.js')).default;
+                                        await whatsappService.sendTemplate(phone, 'april_camp', 'en');
 
-                                    // Notify Zoho Cliq
-                                    await sendZohoCliqNotification(phone, `🌟 New Facebook Lead Gen Submitted!\nName: ${name || 'N/A'}`);
-                                } else {
-                                    logger.warn('⚠️ No phone number found in lead data', { leadgenId, fieldData });
-                                }
+                                        // Save the Lead
+                                        await Lead.findOneAndUpdate(
+                                            { phone_number: phone },
+                                            {
+                                                phone_number: phone,
+                                                wa_id: phone,
+                                                name: name || 'LeadGen User',
+                                                email: email !== 'N/A' ? email : undefined,
+                                                lead_tag: 'warm',
+                                                lead_score: 25,
+                                                source: 'facebook_ad',
+                                                first_interaction: new Date(),
+                                                last_interaction: new Date(),
+                                                funnel_stage: 'interest',
+                                                metadata: { status, startTime }
+                                            },
+                                            { upsert: true, new: true }
+                                        );
+
+                                        // ── Notify Zoho Cliq with IST Date/Time ──
+                                        const now = new Date();
+                                        const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+                                        const istTime = now.toLocaleTimeString('en-US', { 
+                                            timeZone: 'Asia/Kolkata', 
+                                            hour: '2-digit', 
+                                            minute: '2-digit', 
+                                            hour12: true 
+                                        });
+
+                                        const cliqMsg = `🌟 *New Facebook Lead Alert!*\n\n` +
+                                            `👤 *Name:* ${name || 'N/A'}\n` +
+                                            `📱 *Phone:* +${phone}\n` +
+                                            `📧 *Email:* ${email}\n` +
+                                            `🎓 *Status:* ${status}\n` +
+                                            `⏳ *Start Timing:* ${startTime}\n` +
+                                            `📝 *Form:* April_Campaign\n\n` +
+                                            `📅 *Received:* ${istDate} | ${istTime} (IST)\n\n` +
+                                            `✅ *Action:* april_camp template sent automatically.`;
+
+                                        await sendZohoCliqNotification(phone, cliqMsg);
+                                    } else {
+                                        logger.warn('⚠️ No phone number found in lead data', { leadgenId, fieldData });
+                                    }
                             }
                         } catch (err) {
                             logger.error('❌ Failed to process leadgen webhook', { error: err.response?.data || err.message });
