@@ -225,9 +225,18 @@ class ConversationOrchestrator {
         }
 
         // Handle "View Course Brochure" button click
-        if (messageText && messageText.includes('View Course Brochure')) {
+        const lowerInteractText = messageText ? messageText.toLowerCase() : '';
+        const lowerInteractId = interactiveId ? interactiveId.toLowerCase() : '';
+        if (lowerInteractText.includes('view course brochure') || lowerInteractId.includes('brochure')) {
             try {
-                const brochurePath = path.join(__dirname, '../assets/Brochure.pdf');
+                let brochurePath = path.join(__dirname, '../assets/Brochure.pdf');
+                // Fallback for live/production environments where __dirname might differ
+                if (!fs.existsSync(brochurePath)) {
+                    brochurePath = path.join(process.cwd(), 'src/assets/Brochure.pdf');
+                }
+                if (!fs.existsSync(brochurePath)) {
+                    brochurePath = path.join(process.cwd(), 'assets/Brochure.pdf');
+                }
                 await whatsappService.sendLocalDocument(
                     phoneNumber,
                     brochurePath,
