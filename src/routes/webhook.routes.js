@@ -9,6 +9,7 @@ import Conversation from '../models/Conversation.js';
 import CommentLead from '../models/CommentLead.js';
 import Lead from '../models/Lead.js';
 import axios from 'axios';
+import path from 'path';
 
 const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
 const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
@@ -110,7 +111,26 @@ router.post('/webhook', async (req, res) => {
                                         logger.info('📱 Sending april_camp template to new FB lead', { phone, name });
                                         
                                         const whatsappService = (await import('../services/whatsapp.service.js')).default;
-                                        await whatsappService.sendTemplate(phone, 'april_camp', 'en');
+                                        
+                                        // 📄 Upload and Attach Brochure as Header
+                                        let components = [];
+                                        try {
+                                            const brochurePath = path.join(process.cwd(), 'src', 'assets', 'Brochure.pdf');
+                                            const mediaId = await whatsappService.uploadLocalFile(brochurePath, 'application/pdf', 'WeLe_Brochure.pdf');
+                                            components.push({
+                                                type: 'header',
+                                                parameters: [
+                                                    {
+                                                        type: 'document',
+                                                        document: { id: mediaId, filename: 'WeLe_Brochure.pdf' }
+                                                    }
+                                                ]
+                                            });
+                                        } catch (mediaErr) {
+                                            logger.error('❌ Failed to upload brochure for template', { error: mediaErr.message });
+                                        }
+
+                                        await whatsappService.sendTemplate(phone, 'april_camp', 'en', components);
 
                                         // Save the Lead
                                         await Lead.findOneAndUpdate(

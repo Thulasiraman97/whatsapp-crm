@@ -225,6 +225,18 @@ class FacebookService {
             throw error;
         }
     }
+    async getLeadDetails(leadgenId) {
+        if (!this.accessToken) throw new Error('Facebook Access Token missing');
+        try {
+            const res = await axios.get(`${this.baseUrl}/${leadgenId}`, {
+                params: { access_token: this.accessToken }
+            });
+            return res.data;
+        } catch (err) {
+            logger.error('Failed to fetch Lead Details', { leadgenId, error: err.message });
+            return null;
+        }
+    }
 }
 
 export default new FacebookService();
