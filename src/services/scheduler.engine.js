@@ -8,6 +8,7 @@ import Lead from '../models/Lead.js';
 import whatsappService from './whatsapp.service.js';
 import facebookService from './facebook.service.js';
 import enrollmentSyncService from './enrollment.sync.service.js';
+import googleSheetsService from './google.sheets.service.js';
 import logger from '../utils/logger.js';
 
 class SchedulerEngine {
@@ -50,6 +51,15 @@ class SchedulerEngine {
         this.jobs.push(
             cron.schedule('*/15 * * * *', () => {
                 enrollmentSyncService.syncEnrollments();
+            })
+        );
+
+        // AUTO-SYNC Google Sheet (Insta Ad Leads) every 2 minutes
+        this.jobs.push(
+            cron.schedule('*/2 * * * *', () => {
+                googleSheetsService.syncLeads().catch(err => {
+                    logger.error('❌ Google Sheets sync failed', { error: err.message });
+                });
             })
         );
 

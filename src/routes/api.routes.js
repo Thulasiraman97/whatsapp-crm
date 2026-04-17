@@ -5,6 +5,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import fs from 'fs';
 import path from 'path';
+import axios from 'axios';
 import { fileURLToPath } from 'url';
 import Lead from '../models/Lead.js';
 import Campaign from '../models/Campaign.js';
@@ -12,12 +13,15 @@ import Conversation from '../models/Conversation.js';
 import AnalyticsEvent from '../models/AnalyticsEvent.js';
 import WhatsAppLead from '../models/WhatsAppLead.js';
 import CommentLead from '../models/CommentLead.js';
+import InstaAdLead from '../models/InstaAdLead.js';
+import googleSheetsService from '../services/google.sheets.service.js';
 import crmEngine from '../services/crm.engine.js';
 import facebookService from '../services/facebook.service.js';
 import campaignEngine from '../services/campaign.engine.js';
 import schedulerEngine from '../services/scheduler.engine.js';
 import whatsappService from '../services/whatsapp.service.js';
 import logger from '../utils/logger.js';
+import config from '../config/index.js';
 import { parse as parseCsv } from 'csv-parse/sync';
 import ExcelJS from 'exceljs';
 
@@ -1053,6 +1057,219 @@ router.get('/facebook/comments/export', async (req, res) => {
 
         await workbook.xlsx.write(res);
         res.end();
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// ─── LeadGen Debug / Diagnostic Routes ───────────────────────────────────
+
+/**
+ * GET /api/debug/leadgen
+ * Checks:
+ *   1. FB token validity
+ *   2. Page webhook subscriptions (is 'leadgen' field subscribed?)
+ *   3. Optionally fetch a raw leadgen by ?leadgen_id=XXX
+ */
+router.get('/debug/leadgen', async (req, res) => {
+    const token = config.facebook.accessToken;
+    const pageId = config.facebook.pageId;
+    const result = { token_valid: false, page_subscriptions: null, leadgen_subscribed: false, lead_data: null, errors: [] };
+
+    // 1. Check token validity
+    try {
+        const meRes = await axios.get(`https://graph.facebook.com/v22.0/me`, {
+            params: { access_token: token, fields: 'id,name' }
+        });
+        result.token_valid = true;
+        result.page_info = meRes.data;
+    } catch (err) {
+        result.errors.push({ step: 'token_check', error: err.response?.data || err.message });
+    }
+
+    // 2. Check page webhook subscriptions
+    try {
+        const subRes = await axios.get(`https://graph.facebook.com/v22.0/${pageId}/subscribed_apps`, {
+            params: { access_token: token }
+        });
+        result.page_subscriptions = subRes.data;
+        // Look for leadgen in subscribed fields
+        const apps = subRes.data?.data || [];
+        result.leadgen_subscribed = apps.some(app =>
+            app.subscribed_fields && app.subscribed_fields.includes('leadgen')
+        );
+    } catch (err) {
+        result.errors.push({ step: 'subscription_check', error: err.response?.data || err.message });
+    }
+
+    // 3. Optionally fetch a specific leadgen by ID
+    if (req.query.leadgen_id) {
+        try {
+            const leadRes = await axios.get(`https://graph.facebook.com/v22.0/${req.query.leadgen_id}`, {
+                params: { access_token: token }
+            });
+            result.lead_data = leadRes.data;
+        } catch (err) {
+            result.errors.push({ step: 'fetch_lead', error: err.response?.data || err.message });
+        }
+    }
+
+    res.json(result);
+});
+
+/**
+ * POST /api/debug/leadgen/subscribe
+ * Subscribes the page to the 'leadgen' field (fixes missing subscription)
+ */
+router.post('/debug/leadgen/subscribe', async (req, res) => {
+    const token = config.facebook.accessToken;
+    const pageId = config.facebook.pageId;
+    try {
+        const subRes = await axios.post(`https://graph.facebook.com/v22.0/${pageId}/subscribed_apps`, null, {
+            params: {
+                access_token: token,
+                subscribed_fields: 'leadgen,feed,messages,messaging_postbacks'
+            }
+        });
+        logger.info('✅ Page re-subscribed to leadgen', subRes.data);
+        res.json({ success: true, data: subRes.data });
+    } catch (err) {
+        logger.error('❌ Failed to subscribe page', { error: err.response?.data || err.message });
+        res.status(500).json({ success: false, error: err.response?.data || err.message });
+    }
+});
+
+/**
+ * POST /api/debug/leadgen/simulate
+ * Manually triggers the leadgen processing pipeline with a real leadgen_id.
+ * Body: { "leadgen_id": "<your_leadgen_id>" }
+ * Use this to test end-to-end without waiting for Meta to fire the webhook.
+ */
+router.post('/debug/leadgen/simulate', async (req, res) => {
+    const { leadgen_id } = req.body;
+    if (!leadgen_id) return res.status(400).json({ success: false, error: 'leadgen_id is required' });
+
+    const token = config.facebook.accessToken;
+    const diagnostics = { leadgen_id, steps: [] };
+
+    try {
+        // Step 1: Fetch lead data
+        diagnostics.steps.push({ step: 'fetch_lead', status: 'started' });
+        const leadUrl = `https://graph.facebook.com/${config.whatsapp.apiVersion}/${leadgen_id}?access_token=${token}`;
+        const leadRes = await axios.get(leadUrl);
+        const fieldData = leadRes.data.field_data || [];
+        diagnostics.steps[0].status = 'success';
+        diagnostics.steps[0].field_data = fieldData;
+
+        // Step 2: Parse fields
+        let phone = null, name = null, email = 'N/A', status = 'N/A', startTime = 'N/A';
+        for (const field of fieldData) {
+            const fName = field.name.toLowerCase();
+            const val = field.values[0] || 'N/A';
+            if (fName.includes('phone') || fName.includes('mobile') || fName.includes('contact') || fName.includes('whatsapp')) {
+                phone = val;
+            } else if (fName.includes('name') || fName.includes('first_name') || fName.includes('full_name')) {
+                name = val;
+            } else if (fName.includes('email')) {
+                email = val;
+            } else if (fName.includes('current_status') || fName.includes('status')) {
+                status = val;
+            } else if (fName.includes('start') || fName.includes('when')) {
+                startTime = val;
+            }
+        }
+        diagnostics.steps.push({ step: 'parse_fields', phone, name, email, status, startTime });
+
+        if (!phone || phone === 'N/A') {
+            return res.status(422).json({ success: false, error: 'No phone number found in lead data', diagnostics });
+        }
+
+        // Step 3: Normalize phone
+        phone = phone.replace(/[^0-9]/g, '').replace(/^0+/, '');
+        if (phone.length === 10) phone = '91' + phone;
+        diagnostics.steps.push({ step: 'normalize_phone', result: phone });
+
+        // Step 4: Send template
+        try {
+            const whatsappService = (await import('../services/whatsapp.service.js')).default;
+            let components = [];
+            try {
+                const brochurePath = path.join(process.cwd(), 'src', 'assets', 'Brochure.pdf');
+                const mediaId = await whatsappService.uploadLocalFile(brochurePath, 'application/pdf', 'WeLe_Brochure.pdf');
+                components.push({ type: 'header', parameters: [{ type: 'document', document: { id: mediaId, filename: 'WeLe_Brochure.pdf' } }] });
+                diagnostics.steps.push({ step: 'upload_brochure', status: 'success', mediaId });
+            } catch (mediaErr) {
+                diagnostics.steps.push({ step: 'upload_brochure', status: 'failed', error: mediaErr.message });
+            }
+            await whatsappService.sendTemplate(phone, 'april_camp', 'en', components);
+            diagnostics.steps.push({ step: 'send_template', status: 'success', phone });
+        } catch (waErr) {
+            diagnostics.steps.push({ step: 'send_template', status: 'failed', error: waErr.response?.data || waErr.message });
+        }
+
+        res.json({ success: true, diagnostics });
+    } catch (err) {
+        diagnostics.steps.push({ step: 'error', error: err.response?.data || err.message });
+        res.status(500).json({ success: false, error: err.response?.data || err.message, diagnostics });
+    }
+});
+
+// ═════════════════════════════════════════════════════
+// INSTA AD LEADS (Google Sheets → WhatsApp Automation)
+// ═════════════════════════════════════════════════════
+
+// GET /api/insta-ad-leads — paginated list with optional search
+router.get('/insta-ad-leads', async (req, res) => {
+    try {
+        const page  = parseInt(req.query.page)  || 1;
+        const limit = parseInt(req.query.limit) || 50;
+        const skip  = (page - 1) * limit;
+        const search = req.query.search || '';
+
+        const filter = { is_test_lead: { $ne: true } };
+        if (search) {
+            const re = new RegExp(search, 'i');
+            filter.$or = [
+                { full_name: re },
+                { phone_number: re },
+                { email: re },
+                { ad_name: re },
+                { campaign_name: re },
+            ];
+        }
+
+        const [total, leads] = await Promise.all([
+            InstaAdLead.countDocuments(filter),
+            InstaAdLead.find(filter)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+        ]);
+
+        // Dashboard stats
+        const [totalAll, templateSent, templateFailed] = await Promise.all([
+            InstaAdLead.countDocuments({ is_test_lead: { $ne: true } }),
+            InstaAdLead.countDocuments({ template_sent: true }),
+            InstaAdLead.countDocuments({ template_sent: false, is_test_lead: { $ne: true }, normalized_phone: { $ne: '' } }),
+        ]);
+
+        res.json({
+            success: true,
+            data: leads,
+            pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+            stats: { total: totalAll, templateSent, templateFailed },
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// POST /api/insta-ad-leads/sync — manually trigger a Google Sheets sync
+router.post('/insta-ad-leads/sync', async (req, res) => {
+    try {
+        const result = await googleSheetsService.syncLeads();
+        res.json({ success: true, data: result });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }

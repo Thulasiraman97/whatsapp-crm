@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import WhatsAppLeads from './WhatsAppLeads';
 import CommentsPage from './CommentsPage';
+import InstaAdLeads from './InstaAdLeads';
 import dashStyles from './Dashboard.module.css';
 import styles from './LeadsData.module.css';
 
 export default function LeadsData({ showToast, onBack, socket }) {
-    const [activeTab, setActiveTab] = useState('wa_leads'); // 'wa_leads' or 'ig_comments'
+    const [activeTab, setActiveTab] = useState('wa_leads');
 
     return (
         <div className={styles.container}>
@@ -41,12 +42,20 @@ export default function LeadsData({ showToast, onBack, socket }) {
                             >
                                 Instagram Comments
                             </button>
+                            <button 
+                                className={`${styles.tabBtn} ${activeTab === 'insta_ad_leads' ? styles.active : ''}`}
+                                onClick={() => setActiveTab('insta_ad_leads')}
+                                style={activeTab === 'insta_ad_leads' ? { borderColor: '#a855f7', color: '#a855f7' } : {}}
+                            >
+                                📊 Insta Ad Leads
+                            </button>
                         </div>
                     </div>
 
                     <div className={styles.content}>
-                        {activeTab === 'wa_leads' && <WhatsAppLeads showToast={showToast} />}
-                        {activeTab === 'ig_comments' && <CommentsPage socket={socket} hideHeader={true} />}
+                        {activeTab === 'wa_leads'        && <WhatsAppLeads showToast={showToast} />}
+                        {activeTab === 'ig_comments'     && <CommentsPage socket={socket} hideHeader={true} />}
+                        {activeTab === 'insta_ad_leads'  && <InstaAdLeads showToast={showToast} />}
                     </div>
                 </div>
             </div>
