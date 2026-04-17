@@ -8,6 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import InstaAdLead from '../models/InstaAdLead.js';
+import Conversation from '../models/Conversation.js';
 import whatsappService from './whatsapp.service.js';
 import logger from '../utils/logger.js';
 
@@ -243,12 +244,49 @@ class GoogleSheetsService {
                         logger.error('❌ Brochure upload failed, sending template without header', { error: uploadErr.message });
                     }
 
-                    await whatsappService.sendTemplate(normalizedPhone, 'april_camp', 'en', components);
+                    const waResult = await whatsappService.sendTemplate(normalizedPhone, 'april_camp', 'en', components);
+                    const waMessageId = waResult?.messages?.[0]?.id || null;
 
                     lead.template_sent    = true;
                     lead.template_sent_at = new Date();
                     await lead.save();
                     logger.info(`✅ april_camp template sent`, { phone: normalizedPhone, name: fullName });
+
+                    // ── Save to Conversation so it appears in Inbox UI ────────
+                    try {
+                        let conversation = await Conversation.findOne({ phone_number: normalizedPhone }).sort({ createdAt: -1 });
+                        if (!conversation) {
+                            conversation = await Conversation.create({
+                                phone_number: normalizedPhone,
+                                session_id:   `${normalizedPhone}_${Date.now()}`,
+                                status:       'active',
+                            });
+                        }
+                        conversation.messages.push({
+                            role:            'assistant',
+                            content:         `[Template: april_camp] — Insta Ad Lead (${adName || campaignName || 'Meta Form'})`,
+                            timestamp:       new Date(),
+                            message_type:    'template',
+                            message_id:      waMessageId,
+                            delivery_status: 'sent',
+                            metadata: {
+                                manual:                false,
+                                sent_by:               'insta_ad_sync',
+                                template_name:         'april_camp',
+                                template_header_format:'DOCUMENT',
+                                template_body:         'april_camp template with brochure',
+                                ad_name:               adName,
+                                campaign_name:         campaignName,
+                                lead_name:             fullName,
+                            },
+                        });
+                        conversation.last_message_at = new Date();
+                        await conversation.save();
+                        logger.info(`💬 Saved to Inbox for ${normalizedPhone}`);
+                    } catch (convErr) {
+                        logger.error('❌ Failed to save template to Conversation', { error: convErr.message });
+                    }
+                    // ─────────────────────────────────────────────────────────
 
                 } catch (waErr) {
                     lead.error_message = `WA: ${waErr.message}`;
