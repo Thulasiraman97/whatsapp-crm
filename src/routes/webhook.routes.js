@@ -7,34 +7,10 @@ import orchestrator from '../services/orchestrator.js';
 import logger from '../utils/logger.js';
 import Conversation from '../models/Conversation.js';
 import CommentLead from '../models/CommentLead.js';
-import Lead from '../models/Lead.js';
 import axios from 'axios';
 
-const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
-const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
-
-async function sendZohoCliqNotification(phoneNumber, message) {
-    try {
-        const now = new Date();
-        const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
-        const istTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
-
-        const cliqMsg = `🔔 New Warm Lead Alert!
-
-Phone Number: +${phoneNumber}
-Date: ${istDate}
-Time: ${istTime} (IST)
-
-${message}`;
-
-        await axios.post(ZOHO_URL, { text: cliqMsg });
-        logger.info('📱 Zoho Cliq warm lead notification sent', { phone: phoneNumber });
-    } catch (err) {
-        logger.error('❌ Failed to send Zoho Cliq notification', { error: err.message });
-    }
-}
-
 const router = Router();
+
 
 // ─── Webhook Verification (GET) ─────────────────────
 router.get('/webhook', (req, res) => {
@@ -219,44 +195,34 @@ router.post('/webhook', async (req, res) => {
                         text: messageText.substring(0, 100),
                     });
 
-                    // ─── NEW CONTACT HANDLER ─────────────────────────────────────────────
-                    // Check if this is a new lead (no existing conversation)
-                    const existingConversation = await Conversation.findOne({ phone_number: phoneNumber });
-                    const existingLead = await Lead.findOne({ phone_number: phoneNumber });
-                    
-                    const isNewContact = !existingConversation && !existingLead;
-                    
-                    if (isNewContact && message.type === 'text') {
-                        logger.info('🆕 New WhatsApp contact detected', { phone: phoneNumber });
+                    // ── Zoho Cliq alert on very first WhatsApp message ────────────
+                    try {
+                        const isFirstEver = !(await Conversation.exists({ phone_number: phoneNumber }));
+                        if (isFirstEver && messageType === 'text') {
+                            const now = new Date();
+                            const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+                            const istTime = now.toLocaleTimeString('en-US', {
+                                timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true
+                            });
+                            const cliqMsg =
+                                `🔔 *New WhatsApp Lead!*\n\n` +
+                                `📱 *Phone:* +${phoneNumber}\n` +
+                                `📅 *Date:* ${istDate}\n` +
+                                `⏰ *Time:* ${istTime} (IST)\n` +
+                                `💬 *First Message:* "${messageText.substring(0, 200)}"`;
 
-                        // Save as warm lead in database
-                        try {
-                            const newLead = await Lead.findOneAndUpdate(
-                                { phone_number: phoneNumber },
-                                {
-                                    phone_number: phoneNumber,
-                                    wa_id: waId || phoneNumber,
-                                    name: profileName || 'Learner',
-                                    lead_tag: 'warm',
-                                    lead_score: 15,
-                                    source: 'whatsapp',
-                                    first_interaction: new Date(),
-                                    last_interaction: new Date(),
-                                    funnel_stage: 'interest',
-                                },
-                                { upsert: true, new: true }
-                            );
-                            logger.info('💾 New warm lead saved', { phone: phoneNumber, leadId: newLead._id });
-                            
-                            // Send Zoho Cliq notification
-                            await sendZohoCliqNotification(phoneNumber, "Someone enquiry about our course, kindly check with him.");
-                        } catch (leadErr) {
-                            logger.error('❌ Failed to save new lead', { phone: phoneNumber, error: leadErr.message });
+                            const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
+                            const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
+                            await axios.post(ZOHO_URL, { text: cliqMsg });
+                            logger.info('📱 Zoho Cliq — new WhatsApp lead notified', { phone: phoneNumber });
                         }
+                    } catch (cliqErr) {
+                        logger.error('❌ Zoho Cliq notification failed', { error: cliqErr.message });
                     }
-                    // ─── END NEW CONTACT HANDLER ─────────────────────────────────────────
+                    // ─────────────────────────────────────────────────────────────
 
                     // Process through orchestrator
+
                     await orchestrator.handleIncomingMessage(
                         phoneNumber, messageText, message.id, waId, interactiveId, messageType,
                         ['image', 'document', 'audio', 'video'].includes(messageType) ? message[message.type] : null

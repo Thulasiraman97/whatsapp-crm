@@ -3,8 +3,6 @@
 // Routes messages to AI, CTA handlers, or Human
 // ============================================
 import { v4 as uuidv4 } from 'uuid';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
 import Conversation from '../models/Conversation.js';
 import llmService, { INTEREST_KEYWORDS } from './llm.service.js';
 import ragService from './rag.service.js';
@@ -16,13 +14,7 @@ import WhatsAppLead from '../models/WhatsAppLead.js';
 import EnrollmentLog from '../models/EnrollmentLog.js';
 import config from '../config/index.js';
 import logger from '../utils/logger.js';
-import axios from 'axios';
-import fs from 'fs';
-import path from 'path';
 
-// ESM-compatible __dirname
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 // ─── Message Deduplication (prevents double-processing) ───────────────────
 const processedMessageIds = new Set();
@@ -141,80 +133,6 @@ class ConversationOrchestrator {
 
             // ── ROUTING LOGIC ──────────────────────────────────────────────
             const lowerMsg = (messageText || '').toLowerCase().trim();
-
-            // ── First-time contact: send welcome text + Brochure.pdf ──────
-            const isFirstEverSession = (await Conversation.countDocuments({ phone_number: phoneNumber })) <= 1;
-            const isFirstEverMessage = isFirstEverSession && conversation.messages.filter(m => m.role === 'user').length <= 1;
-
-            if (isFirstEverMessage && messageType === 'text') {
-                logger.info('🆕 First message — sending welcome text + brochure', { phone: phoneNumber });
-                try {
-                    const welcomeText =
-`Hi👋
-Thank you for your interest in our AI Agent Automation Course 🚀
-
-Curious to see what you'll actually build in 8 weeks and how this can shape your career? 👀
-
-🌐 Explore on WeLe: https://wele.in/
-
-This program is specially designed for freshers to help you build real AI Agents and become job-ready fast.
-
-⚡ *Limited seats available — filling fast!*
-Secure your spot early to avoid missing out.
-
-If you have any questions or need guidance, feel free to reply here — we're happy to help 😊
-
-📞 Need more details or enrollment assistance?
-Call/WhatsApp: +91 93423 35655`;
-
-                    await whatsappService.sendText(phoneNumber, welcomeText);
-
-                    // Send Brochure PDF
-                    const path1 = path.join(__dirname, '../assets/Brochure.pdf');
-                    const path2 = path.join(process.cwd(), 'src/assets/Brochure.pdf');
-                    const path3 = path.join(process.cwd(), 'assets/Brochure.pdf');
-                    let brochurePath = null;
-                    if (fs.existsSync(path1)) brochurePath = path1;
-                    else if (fs.existsSync(path2)) brochurePath = path2;
-                    else if (fs.existsSync(path3)) brochurePath = path3;
-
-                    if (brochurePath) {
-                        await whatsappService.sendLocalDocument(
-                            phoneNumber,
-                            brochurePath,
-                            'WeLe_AI_Course_Brochure.pdf',
-                            '📄 Here is our complete course brochure!'
-                        );
-                        logger.info('✅ Welcome text + brochure sent to new contact', { phone: phoneNumber });
-                    } else {
-                        logger.error('❌ Brochure.pdf not found for new contact', { path1, path2, path3 });
-                    }
-
-                    // ── Zoho Cliq notification ─────────────────────────────
-                    try {
-                        const ZOHO_TOKEN = '1001.97ef6387ef6add290da512ed357053d8.f7c46b47f3c200434af4b4d01b1be29c';
-                        const ZOHO_URL = `https://cliq.zoho.com/company/902162992/api/v2/channelsbyname/whatsappleads/message?zapikey=${ZOHO_TOKEN}`;
-                        const now = new Date();
-                        const istDate = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
-                        const istTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
-                        const cliqMsg = `🔔 *New WhatsApp Lead!*\n\n📱 Phone: +${phoneNumber}\n📅 Date: ${istDate}\n⏰ Time: ${istTime} (IST)\n💬 First Message: "${messageText?.substring(0, 100)}"\n\n✅ Welcome text + Brochure sent automatically.`;
-                        await axios.post(ZOHO_URL, { text: cliqMsg });
-                        logger.info('📱 Zoho Cliq new lead notification sent', { phone: phoneNumber });
-                    } catch (cliqErr) {
-                        logger.error('❌ Zoho Cliq notification failed', { error: cliqErr.message });
-                    }
-
-                    conversation.messages.push({
-                        role: 'assistant',
-                        content: '[Sent welcome text + Brochure.pdf]',
-                        timestamp: new Date(),
-                    });
-                    await conversation.save();
-                } catch (err) {
-                    logger.error('❌ Failed to send welcome message to new contact', { phone: phoneNumber, error: err.message });
-                }
-                return { reply: '[Sent welcome message]', isInteractive: true };
-            }
 
             // Priority order:
             // 1. Human escalation request
